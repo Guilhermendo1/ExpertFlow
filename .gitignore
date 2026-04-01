@@ -1,0 +1,51 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# Environment
+.env
+.env.local
+.env.*.local
+venv/
+.venv/
+
+# Data files (large, not for git)
+Motores/atual/extrator/Dados/pdf/
+Motores/atual/extrator/Dados/txt/
+Motores/atual/extrator/Dados/json/results.json
+Motores/atual/extrator/Dados/quality/
+
+# Checklist work files
+Motores/atual/checklist/work_checklist/
+
+# Node modules (docs generation)
+docs/node_modules/
+docs/package.json
+docs/package-lock.json
+
+# Generated docs (keep source .js, ignore generated .docx)
+docs/*.docx
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Pytest
+.pytest_cache/
+
+# Archive
+Arquivo_Historico/
+
+# Processos (workspace specific)
+Processos/

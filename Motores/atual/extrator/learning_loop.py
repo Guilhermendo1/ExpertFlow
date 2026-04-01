@@ -1,0 +1,520 @@
+#!/usr/bin/env python3
+"""
+SmartFlow — Learning Loop: aprendizado contínuo com correções do usuário.
+
+Detecta quando o usuário corrigiu dados no Supabase, analisa o padrão da
+correção, gera regex candidatos, valida contra outros processos do mesmo
+TRT e atualiza o TRT Profile.
+
+Ciclo: Extração → Correção do Usuário → Detecção → Análise → Pattern → Validação → Profile
+
+Uso:
+    python learning_loop.py                    # Rodar ciclo completo para todos os TRTs
+    python learning_loop.py --trt TRT2         # Apenas TRT2
+    python learning_loop.py --dry-run          # Apenas detectar, sem aplicar
+"""
+
+import json
+import re
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "database"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from supabase_client import (
+    _get, get_all_processos, get_corrections,
+    save_extraction_correction, mark_correction_applied,
+    get_trt_profile, upsert_trt_profile,
+)
+from trt_profiler import extract_trt_code, load_profile, save_profile
+
+
+# ============================================================
+# CAMPOS COMPARÁVEIS (extração vs Supabase)
+# ============================================================
+
+COMPARE_FIELDS = {
+    "cargo":          ("Cargo", "cargo"),
+    "cidade":         ("Cidade", "cidade"),
+    "insalubridade":  ("Insalubridade", "insalubridade"),
+    "periculosidade": ("Periculosidade", "periculosidade"),
+    "data_admissao":  ("Data de Admissão", "data_admissao"),
+    "data_demissao":  ("Data de Demissão", "data_demissao"),
+    "endereco":       ("Endereço para Perícia", "endereco_pericia"),
+    "pedido":         ("Pedido (Ata de Audiência)", "pedido"),
+}
+
+
+# ============================================================
+# DETECÇÃO DE CORREÇÕES
+# ============================================================
+
+def _normalize(s):
+    """Normaliza texto para comparação."""
+    if not s:
+        return ""
+    return re.sub(r'\s+', ' ', str(s).strip().lower())
+
+
+def _normalize_cargo(c):
+    """Normaliza cargo para comparação: remove acentos, abreviações, case, sufixos."""
+    if not c:
+        return ""
+    import unicodedata as _ud
+    c = str(c).strip().lower()
+    # Remover aspas e caracteres especiais
+    c = c.replace('"', '').replace('"', '').replace('"', '').replace("'", '')
+    # Remover acentos
+    c = _ud.normalize('NFD', c)
+    c = ''.join(ch for ch in c if _ud.category(ch) != 'Mn')
+    # Expandir abreviações comuns
+    c = re.sub(r'\baux\.?\b', 'auxiliar', c)
+    c = re.sub(r'\btec\.?\b', 'tecnico', c)
+    c = re.sub(r'\bop\.?\b', 'operador', c)
+    c = re.sub(r'\badm\.?\b', 'administrativo', c)
+    c = re.sub(r'\bprev\.?\b', 'prevencao', c)
+    c = re.sub(r'\bsrviços\b', 'servicos', c)  # typo comum
+    c = re.sub(r'\bjr\.?\b', 'junior', c)
+    c = re.sub(r'\bsr\.?\b', 'senior', c)
+    c = re.sub(r'\bpl\.?\b', 'pleno', c)
+    # Remover sufixos de nível (I, II, III, A, B, C)
+    c = re.sub(r'\s+[ivx]+$', '', c)
+    c = re.sub(r'\s+[abc]$', '', c)
+    c = re.sub(r'\s+\d+$', '', c)
+    # Remover "na reclamada", "pela primeira reclamada", etc.
+    c = re.sub(r'\s+(?:na|pela|pela\s+primeira)\s+reclamada.*', '', c)
+    # Normalizar gênero (operadora→operador, chapeira→chapeiro)
+    c = re.sub(r'(\w)ora\b', r'\1or', c)   # operadora→operador
+    c = re.sub(r'(\w)eira\b', r'\1eiro', c) # chapeira→chapeiro
+    c = re.sub(r'(\w)aria\b', r'\1ario', c) # escriturária→escriturário
+    c = re.sub(r'(\w)ica\b', r'\1ico', c)   # técnica→técnico
+    # Normalizar preposições e artigos
+    c = re.sub(r'\s+de\s+', ' ', c)
+    c = re.sub(r'\s+do\s+', ' ', c)
+    c = re.sub(r'\s+da\s+', ' ', c)
+    c = re.sub(r'\s+dos\s+', ' ', c)
+    c = re.sub(r'\s+das\s+', ' ', c)
+    c = re.sub(r'\s+e\s+', ' ', c)
+    c = re.sub(r'\s+na\s+', ' ', c)
+    c = re.sub(r'\s+no\s+', ' ', c)
+    c = re.sub(r'[/\-]+', ' ', c)
+    c = re.sub(r'\s+', ' ', c).strip()
+    return c
+
+
+def _parse_agents_set(s):
+    """Converte string de agentes em set normalizado para comparação."""
+    if not s:
+        return set()
+    s = str(s)
+    # Normalizar separadores
+    s = re.sub(r'\s*[\|;+]\s*', '|', s)
+    s = re.sub(r'\s+e\s+', '|', s)
+    s = re.sub(r'\s*,\s*', '|', s)
+    parts = [p.strip().lower() for p in s.split('|') if p.strip()]
+    # Normalizar nomes
+    norm = set()
+    for p in parts:
+        p = re.sub(r'^agentes?\s+', '', p)
+        p = re.sub(r'químicos?$', 'químico', p)
+        p = re.sub(r'biológicos?$', 'biológico', p)
+        p = re.sub(r'biológico\s+m[aá]ximo', 'biológico', p)
+        p = re.sub(r'biologico', 'biológico', p)
+        p = re.sub(r'quimico', 'químico', p)
+        p = re.sub(r'químicos?\s*\([^)]*\)', 'químico', p)  # "Químico (semolin...)" → "químico"
+        p = re.sub(r'ruídos?', 'ruído', p)
+        p = re.sub(r'ruido', 'ruído', p)
+        p = re.sub(r'radiações?\s+', 'radiação ', p)
+        p = re.sub(r'radiação\s+ionizante', 'radiação ionizante', p)
+        p = re.sub(r'^radiação$', 'radiação ionizante', p)  # "radiação" sem qualificador → ionizante
+        p = re.sub(r'óleos?/graxas?', 'óleos/graxas', p)
+        p = re.sub(r'\bóleo\s+mineral\b', 'óleos/graxas', p)
+        p = re.sub(r'\bóleo\b', 'óleos/graxas', p)
+        p = re.sub(r'\bgraxa\b', 'óleos/graxas', p)
+        p = re.sub(r'\bpó\b', 'poeira', p)
+        p = re.sub(r'\bmateriais$', 'materiais radioativos', p)  # "materiais" solto → radioativos
+        # Remover parênteses com conteúdo descritivo (ex: "óleos/graxas)")
+        p = re.sub(r'\)$', '', p).strip()
+        if p and len(p) > 1:
+            norm.add(p)
+    return norm
+
+
+def _normalize_date(d):
+    """Normaliza data para YYYY-MM-DD para comparação justa."""
+    if not d:
+        return ''
+    d = str(d).strip()
+    m = re.match(r'^(\d{4})-(\d{2})-(\d{2})', d)
+    if m:
+        return f"{m.group(1)}-{m.group(2)}-{m.group(3)}"
+    m = re.match(r'^(\d{2})[./\-](\d{2})[./\-](\d{4})', d)
+    if m:
+        return f"{m.group(3)}-{m.group(2)}-{m.group(1)}"
+    return d
+
+
+def detect_corrections(results_data, supabase_processos):
+    """Compara extração vs Supabase e detecta onde o usuário corrigiu.
+
+    Uma correção é quando:
+    - O extrator produziu valor X (ou vazio)
+    - O Supabase tem valor Y (diferente de X)
+    - O processo tem metadata de extração (não é upload Excel)
+
+    Returns:
+        list of dicts: [{numero_processo, trt_code, campo, valor_extraido, valor_corrigido}]
+    """
+    # Indexar Supabase por número
+    sup_index = {}
+    for p in supabase_processos:
+        num = p.get("numero_processo", "")
+        if num:
+            sup_index[num] = p
+
+    # Indexar extração por número
+    ext_index = {}
+    for r in results_data:
+        num = r.get("Número do Processo", "")
+        if num:
+            ext_index[num] = r
+
+    corrections = []
+
+    for num, sup in sup_index.items():
+        ext = ext_index.get(num)
+        if not ext:
+            continue  # Sem dados de extração para comparar
+
+        trt_code = extract_trt_code(num) or "UNKNOWN"
+
+        for field_key, (ext_key, sup_key) in COMPARE_FIELDS.items():
+            ext_val = str(ext.get(ext_key, "") or "").strip()
+            sup_val = str(sup.get(sup_key, "") or "").strip()
+
+            if not sup_val:
+                continue  # Supabase vazio — sem correção
+
+            # Normalizar para comparação
+            # Datas: normalizar formato antes de comparar
+            if field_key in ("data_admissao", "data_demissao"):
+                ext_norm = _normalize_date(ext_val)
+                sup_norm = _normalize_date(sup_val)
+                if ext_norm == sup_norm:
+                    continue  # Mesma data, formato diferente
+                if not ext_norm:
+                    # Extrator não encontrou, Supabase tem
+                    pass  # Correção real
+                else:
+                    # Datas diferentes — correção real
+                    pass
+            # Agentes: normalizar separadores e nomes antes de comparar
+            elif field_key in ("insalubridade", "periculosidade"):
+                ext_set = _parse_agents_set(ext_val)
+                sup_set = _parse_agents_set(sup_val)
+                if ext_set == sup_set:
+                    continue  # Mesmos agentes, separador diferente
+
+            # Cargo: normalizar abreviações e acentos
+            elif field_key == "cargo":
+                ext_norm = _normalize_cargo(ext_val)
+                sup_norm = _normalize_cargo(sup_val)
+                if ext_norm == sup_norm:
+                    continue
+
+            else:
+                ext_norm = _normalize(ext_val)
+                sup_norm = _normalize(sup_val)
+
+                if ext_norm == sup_norm:
+                    continue  # Valores iguais
+                if ext_norm and sup_norm in ext_norm:
+                    continue  # Supabase é substring
+                if ext_norm and ext_norm in sup_norm:
+                    continue  # Parcial
+
+            # Correção detectada
+            corrections.append({
+                "numero_processo": num,
+                "trt_code": trt_code,
+                "campo": field_key,
+                "valor_extraido": ext_val,
+                "valor_corrigido": sup_val,
+            })
+
+    return corrections
+
+
+# ============================================================
+# GERAÇÃO DE PATTERNS
+# ============================================================
+
+def generate_pattern_for_correction(valor_corrigido, campo, pdf_text=None):
+    """Tenta gerar regex que capturaria o valor correto no texto do PDF.
+
+    Busca o valor corrigido no texto e extrai o contexto ao redor
+    para criar um pattern reutilizável.
+    """
+    if not pdf_text or not valor_corrigido:
+        return None
+
+    # Escapar valor para busca literal
+    escaped = re.escape(valor_corrigido)
+
+    # Buscar no texto (case-insensitive)
+    m = re.search(escaped, pdf_text, re.IGNORECASE)
+    if not m:
+        # Tentar busca fuzzy (palavras do valor)
+        words = valor_corrigido.split()
+        if len(words) >= 2:
+            fuzzy_pat = r'\b' + r'\s+'.join(re.escape(w) for w in words) + r'\b'
+            m = re.search(fuzzy_pat, pdf_text, re.IGNORECASE)
+
+    if not m:
+        return None
+
+    # Extrair contexto (100 chars antes e depois)
+    start = max(0, m.start() - 100)
+    end = min(len(pdf_text), m.end() + 100)
+    context = pdf_text[start:end]
+
+    # Detectar padrão de contexto
+    # Ex: "cargo de VALOR" → gera pattern r'cargo\s+de\s+([^\n,;]{3,60})'
+    before = pdf_text[start:m.start()].strip()
+    before_words = before.split()[-3:]  # Últimas 3 palavras antes
+
+    pattern = None
+    if before_words:
+        prefix = r'\s+'.join(re.escape(w) for w in before_words)
+        if campo in ("cargo", "cidade", "pedido"):
+            pattern = f'{prefix}\\s+([^\\n,;]{{3,60}})'
+        elif campo in ("data_admissao", "data_demissao"):
+            pattern = f'{prefix}\\s+(\\d{{2}}[./]\\d{{2}}[./]\\d{{4}})'
+        else:
+            pattern = f'{prefix}\\s+([^\\n]{{5,120}})'
+
+    return pattern
+
+
+# ============================================================
+# VALIDAÇÃO DE PATTERNS
+# ============================================================
+
+def validate_pattern(pattern, campo, trt_code, pdf_texts):
+    """Testa um pattern contra textos de outros processos do mesmo TRT.
+
+    Returns:
+        float: taxa de sucesso (0.0 a 1.0)
+    """
+    if not pattern or not pdf_texts:
+        return 0.0
+
+    hits = 0
+    total = 0
+    compiled = re.compile(pattern, re.IGNORECASE)
+
+    for text in pdf_texts:
+        total += 1
+        if compiled.search(text):
+            hits += 1
+
+    return hits / total if total > 0 else 0.0
+
+
+# ============================================================
+# APLICAR APRENDIZADO
+# ============================================================
+
+def apply_corrections_to_profile(corrections, trt_code, pdf_texts=None):
+    """Analisa correções, gera patterns e atualiza o TRT Profile.
+
+    Args:
+        corrections: lista de correções detectadas (filtradas por TRT)
+        trt_code: código do TRT
+        pdf_texts: textos dos PDFs para validação (opcional)
+
+    Returns:
+        dict: resumo do aprendizado aplicado
+    """
+    profile = load_profile(trt_code) or {
+        "trt": trt_code,
+        "patterns": {},
+        "learned_patterns": {},
+        "confidence": 0.0,
+        "samples_analyzed": 0,
+        "corrections_applied": 0,
+    }
+
+    learned = profile.get("learned_patterns", {})
+    applied_count = 0
+    patterns_generated = 0
+
+    # Agrupar correções por campo
+    by_campo = defaultdict(list)
+    for c in corrections:
+        by_campo[c["campo"]].append(c)
+
+    for campo, campo_corrections in by_campo.items():
+        print(f"  📝 {campo}: {len(campo_corrections)} correções")
+
+        # Gerar patterns para cada correção
+        for corr in campo_corrections:
+            pattern = None
+            if pdf_texts:
+                pattern = generate_pattern_for_correction(
+                    corr["valor_corrigido"], campo,
+                    # Buscar no texto do processo correspondente
+                    pdf_texts.get(corr["numero_processo"], "")
+                )
+
+            if pattern:
+                patterns_generated += 1
+                # Validar pattern
+                validation_rate = 0.0
+                if pdf_texts:
+                    other_texts = [t for n, t in pdf_texts.items()
+                                   if n != corr["numero_processo"]]
+                    validation_rate = validate_pattern(pattern, campo, trt_code, other_texts[:10])
+
+                if validation_rate >= 0.3:  # Mínimo 30% de match
+                    # Adicionar ao learned_patterns
+                    if campo not in learned:
+                        learned[campo] = []
+                    learned[campo].append({
+                        "pattern": pattern,
+                        "source": corr["numero_processo"],
+                        "validation_rate": round(validation_rate, 2),
+                        "exemplo": corr["valor_corrigido"][:60],
+                    })
+                    applied_count += 1
+                    print(f"    ✓ Pattern aprendido (validação: {validation_rate:.0%})")
+                else:
+                    print(f"    ⚠ Pattern gerado mas validação baixa ({validation_rate:.0%})")
+
+            # Registrar correção no Supabase
+            save_extraction_correction(
+                numero_processo=corr["numero_processo"],
+                trt_code=trt_code,
+                campo=campo,
+                valor_extraido=corr["valor_extraido"],
+                valor_corrigido=corr["valor_corrigido"],
+                pattern_gerado=pattern,
+            )
+
+    # Atualizar profile
+    profile["learned_patterns"] = learned
+    profile["corrections_applied"] = profile.get("corrections_applied", 0) + applied_count
+
+    # Recalcular confidence baseado em correções
+    if profile.get("samples_analyzed", 0) > 0:
+        correction_ratio = len(corrections) / profile["samples_analyzed"]
+        # Mais correções → menor confidence (precisa aprender mais)
+        profile["confidence"] = max(0.1, min(0.95,
+            profile.get("confidence", 0.5) * (1 - correction_ratio * 0.5) + applied_count * 0.02
+        ))
+
+    save_profile(trt_code, profile)
+
+    return {
+        "trt_code": trt_code,
+        "corrections_detected": len(corrections),
+        "patterns_generated": patterns_generated,
+        "patterns_applied": applied_count,
+        "confidence": profile["confidence"],
+    }
+
+
+# ============================================================
+# CICLO COMPLETO
+# ============================================================
+
+def run_learning(trt_filter=None, dry_run=False):
+    """Executa ciclo completo de aprendizado.
+
+    1. Carrega dados de extração e do Supabase
+    2. Detecta correções do usuário
+    3. Gera e valida patterns
+    4. Atualiza TRT Profiles
+    """
+    print("\n🧠 SmartFlow Learning Loop — Iniciando...")
+    print("=" * 60)
+
+    # Carregar resultados de extração
+    results_path = Path(__file__).resolve().parent / "Dados" / "json" / "results.json"
+    if not results_path.exists():
+        print(f"❌ Arquivo não encontrado: {results_path}")
+        return None
+
+    with open(results_path, 'r', encoding='utf-8') as f:
+        results_data = json.load(f)
+    print(f"📄 {len(results_data)} processos extraídos")
+
+    # Carregar dados do Supabase
+    print("🌐 Buscando dados do Supabase...")
+    supabase_processos = get_all_processos(limit=2000)
+    print(f"🗃️  {len(supabase_processos)} processos no Supabase")
+
+    # Detectar correções
+    print("\n🔍 Detectando correções do usuário...")
+    all_corrections = detect_corrections(results_data, supabase_processos)
+
+    if not all_corrections:
+        print("  ✅ Nenhuma correção detectada — extração alinhada com Supabase")
+        return {"total_corrections": 0}
+
+    # Agrupar por TRT
+    by_trt = defaultdict(list)
+    for c in all_corrections:
+        by_trt[c["trt_code"]].append(c)
+
+    print(f"\n📊 {len(all_corrections)} correções detectadas em {len(by_trt)} TRTs:")
+    for trt, corrs in sorted(by_trt.items()):
+        campos = Counter(c["campo"] for c in corrs)
+        print(f"  {trt}: {len(corrs)} correções — {dict(campos)}")
+
+    if dry_run:
+        print("\n⏸ Dry-run: nenhuma alteração aplicada")
+        return {"total_corrections": len(all_corrections), "by_trt": {k: len(v) for k, v in by_trt.items()}}
+
+    # Aplicar aprendizado por TRT
+    print("\n📚 Aplicando aprendizado...")
+    results = {}
+    for trt_code, trt_corrections in sorted(by_trt.items()):
+        if trt_filter and trt_code != trt_filter:
+            continue
+        print(f"\n── {trt_code} ({len(trt_corrections)} correções) ──")
+        result = apply_corrections_to_profile(trt_corrections, trt_code)
+        results[trt_code] = result
+
+    # Resumo
+    total_applied = sum(r.get("patterns_applied", 0) for r in results.values())
+    print(f"\n{'=' * 60}")
+    print(f"✅ Learning Loop concluído")
+    print(f"   Correções detectadas: {len(all_corrections)}")
+    print(f"   Patterns aplicados:   {total_applied}")
+    print(f"   TRTs atualizados:     {len(results)}")
+
+    return {
+        "total_corrections": len(all_corrections),
+        "total_patterns_applied": total_applied,
+        "by_trt": results,
+    }
+
+
+# ============================================================
+# CLI
+# ============================================================
+
+if __name__ == "__main__":
+    trt_filter = None
+    dry_run = "--dry-run" in sys.argv
+
+    for arg in sys.argv[1:]:
+        if arg == "--trt" and sys.argv.index(arg) + 1 < len(sys.argv):
+            trt_filter = sys.argv[sys.argv.index(arg) + 1]
+        elif arg.startswith("TRT"):
+            trt_filter = arg
+
+    run_learning(trt_filter=trt_filter, dry_run=dry_run)
