@@ -715,6 +715,10 @@ def process_file(base_name, perito_name=''):
             r'\batual\s+empregad',
             r'\bem\s+atividade\b',
             r'n[aã]o\s+foi\s+(?:demitid|dispensad)',
+            # Pedido de rescisão indireta: contrato continua vigente até
+            # decisão judicial. Requer contexto forte (requer/pleiteia) para
+            # evitar confundir com rescisão indireta já homologada.
+            r'(?:requer|pleiteia|postula)\s+(?:a\s+)?(?:declara[çc][ãa]o\s+da\s+)?rescis[ãa]o\s+indireta',
         ]
         # Busca em toda petição + contestação + primeiros 120k do full_text
         _search_sources = [

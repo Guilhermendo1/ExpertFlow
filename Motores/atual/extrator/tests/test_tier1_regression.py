@@ -362,5 +362,47 @@ class TestDemissaoPatternsAvancados(unittest.TestCase):
         self.assertEqual(r['data_demissao'], '10/01/2024')
 
 
+# ─── Fix 9 (Caminho A continuação): 5 patterns finais de demissão ────────────
+
+class TestDemissaoPatternsFinais(unittest.TestCase):
+    """Patterns específicos de casos reais encontrados em 6 processos com
+    dem vazia + não vigente (bugs reais pós-Caminho A)."""
+
+    def test_data_demissao_trct_tabela_assinatura(self):
+        """TRCT: 'EMPREGADOR COD.AFASTAMENTO DATA DEMISSAO DD/MM/YYYY'"""
+        text = '377 01 ASSINATURA DO EMPREGADOR COD.AFASTAMENTO DATA DEMISSAO 16/07/2024 ASSINATURA'
+        from extrator.extractors.emprego import extract_employment
+        r = extract_employment(text)
+        self.assertEqual(r['data_demissao'], '16/07/2024')
+
+    def test_pediu_demissao_no_dia(self):
+        text = 'Pediu demissão no dia 14/12/2023, conforme documento em anexo'
+        from extrator.extractors.emprego import extract_employment
+        r = extract_employment(text)
+        self.assertEqual(r['data_demissao'], '14/12/2023')
+
+    def test_tabela_prazos_demissao_sem_justa_causa(self):
+        text = 'ATO  DATA  PRAZO  Demissão sem justa causa  27/07/2021    Ajuizamento'
+        from extrator.extractors.emprego import extract_employment
+        r = extract_employment(text)
+        self.assertEqual(r['data_demissao'], '27/07/2021')
+
+    def test_demissao_entre_parenteses(self):
+        text = 'Novembro/2022 até Demissão (21/10/2024): realizava atividades de soldador'
+        from extrator.extractors.emprego import extract_employment
+        r = extract_employment(text)
+        self.assertEqual(r['data_demissao'], '21/10/2024')
+
+    def test_ficha_cadastral_coluna(self):
+        """Tabela: 'Dt.Op.FGTS Dt. Demissao Ven. Exper.' + linha de datas."""
+        text = """Cadastro funcional:
+CNH Emissor      Dt.Op.FGTS         Dt. Demissao         Ven. Exper.
+                 21/08/2023         22/04/2025           04/10/2023
+"""
+        from extrator.extractors.emprego import extract_employment
+        r = extract_employment(text)
+        self.assertEqual(r['data_demissao'], '22/04/2025')
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

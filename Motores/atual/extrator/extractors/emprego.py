@@ -329,11 +329,34 @@ def extract_employment(text, reclamada_name=''):
             r'pedido\s+de\s+demiss[ãa]o\s+em\s+(\d{2}[./]\d{2}[./]\d{4})',
             # Registro contratual: "admissão: X, demissão: Y"
             r'admiss[ãa]o\s*:\s*\d{2}[./]\d{2}[./]\d{4}\s*[,;]?\s*demiss[ãa]o\s*:\s*(\d{2}[./]\d{2}[./]\d{4})',
+            # TRCT oficial: "DATA DEMISSAO DD/MM/YYYY" (sem dois-pontos, em
+            # tabela de assinaturas). Requer contexto de "EMPREGADOR" ou
+            # "COD.AFASTAMENTO" próximo para evitar falso positivo.
+            r'(?:COD\.?\s*AFASTAMENTO|EMPREGADOR)[\s\S]{0,80}?DATA\s+DEMISS[AÃ]O\s+(\d{2}[./]\d{2}[./]\d{4})',
+            # Petição: "pediu demissão no dia DD/MM/YYYY"
+            r'pediu\s+demiss[ãa]o\s+(?:no\s+dia\s+)?(\d{2}[./]\d{2}[./]\d{4})',
+            # Tabela de prazos: "Demissão sem justa causa  DD/MM/YYYY"
+            r'Demiss[ãa]o\s+sem\s+justa\s+causa\s+(\d{2}[./]\d{2}[./]\d{4})',
+            # Parentêses: "Demissão (DD/MM/YYYY)" — comum em listagens
+            r'Demiss[ãa]o\s*\(\s*(\d{2}[./]\d{2}[./]\d{4})\s*\)',
         ]:
             m = re.search(pat, text, re.IGNORECASE)
             if m:
                 r['data_demissao'] = normalize_date(m.group(1))
                 break
+
+        # Tabela de ficha cadastral (formato colunar):
+        #   "Dt.Op.FGTS       Dt. Demissao    Ven. Exper. ..."
+        #   "21/08/2023       22/04/2025       04/10/2023 ..."
+        # Captura a SEGUNDA data na linha após o header (FGTS, Demissao, ...).
+        if not r['data_demissao']:
+            m = re.search(
+                r'Dt\.?\s*Op\.\s*FGTS[^\n]*?Dt\.?\s*Demiss[ãa]o[^\n]*?\n'
+                r'[^\n]*?\d{2}[./]\d{2}[./]\d{4}\s+(\d{2}[./]\d{2}[./]\d{4})',
+                text, re.IGNORECASE
+            )
+            if m:
+                r['data_demissao'] = normalize_date(m.group(1))
 
     # ── Ocupação ───────────────────────────────────────────────────────────────
     BAD_FIRST = {'assim', 'sendo', 'para', 'pela', 'pelo', 'que', 'como', 'trabalho',
