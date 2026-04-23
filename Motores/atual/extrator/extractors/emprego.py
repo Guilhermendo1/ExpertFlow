@@ -280,6 +280,29 @@ def extract_employment(text, reclamada_name=''):
             if m:
                 r['data_demissao'] = normalize_date(m.group(2))
 
+    # ── Fallback TRCT eSocial (formato estruturado) ───────────────────────────
+    # Busca no texto COMPLETO pois registros oficiais do eSocial/TRCT ficam em
+    # anexos nas últimas páginas do PDF (>1M chars). Formato padrão:
+    #     DATA DE ADMISSÃO
+    #                    27/07/2019
+    #     DATA DO DESLIGAMENTO
+    #                    05/01/2024
+    # Alta precisão: cabeçalhos oficiais com muito whitespace antes da data.
+    if not r['data_admissao']:
+        m = re.search(
+            r'DATA\s+DE\s+ADMISS[AÃ]O[\s\S]{0,200}?(\d{2}[./]\d{2}[./]\d{4})',
+            text, re.IGNORECASE
+        )
+        if m:
+            r['data_admissao'] = normalize_date(m.group(1))
+    if not r['data_demissao']:
+        m = re.search(
+            r'DATA\s+DO\s+DESLIGAMENTO[\s\S]{0,200}?(\d{2}[./]\d{2}[./]\d{4})',
+            text, re.IGNORECASE
+        )
+        if m:
+            r['data_demissao'] = normalize_date(m.group(1))
+
     # ── Ocupação ───────────────────────────────────────────────────────────────
     BAD_FIRST = {'assim', 'sendo', 'para', 'pela', 'pelo', 'que', 'como', 'trabalho',
                  'normal', 'tal', 'durante', 'todo', 'toda', 'todos', 'cada', 'mais',

@@ -170,5 +170,63 @@ class TestOcrAdmitido(unittest.TestCase):
         self.assertEqual(r['data_admissao'], '20/01/2021')
 
 
+# ─── Fix 4 (Tier 4): Fallback TRCT eSocial no full_text ──────────────────────
+
+class TestTrctEsocialFallback(unittest.TestCase):
+    """TRCT eSocial com 'DATA DE ADMISSÃO' e 'DATA DO DESLIGAMENTO' em
+    colunas estruturadas aparece em anexos no final do PDF (>1M chars).
+    O RANGE=150k do extract_employment não cobre — por isso fallback em
+    full_text com cabeçalhos específicos."""
+
+    def test_data_desligamento_distante(self):
+        """TRCT no final do PDF (além de 150k chars) deve ser capturado."""
+        # Simular texto grande: 200k chars de preâmbulo + TRCT no final
+        preambulo = 'texto irrelevante sem datas. ' * 8000  # ~232k chars
+        trct = """
+
+        Desligado
+
+
+        DATA DE ADMISSÃO                                                27/07/2019
+
+
+        DATA DO DESLIGAMENTO                                            05/01/2024
+
+"""
+        text = preambulo + trct
+        self.assertGreater(len(preambulo), 150000,
+                           'Preâmbulo deve estar além do RANGE=150k')
+        r = extract_employment(text)
+        self.assertEqual(r['data_admissao'], '27/07/2019')
+        self.assertEqual(r['data_demissao'], '05/01/2024')
+
+    def test_nao_sobrescreve_valores_existentes(self):
+        """Se extract_employment já achou admissão/demissão antes do fallback,
+        o fallback NÃO deve sobrescrever."""
+        text = """
+O reclamante foi admitido em 15/03/2020 como operador.
+Foi demitido em 10/10/2023.
+""" + 'x' * 200000 + """
+DATA DE ADMISSÃO    01/01/1990
+DATA DO DESLIGAMENTO    31/12/1999
+"""
+        r = extract_employment(text)
+        # Valores da petição prevalecem (foram encontrados ANTES do fallback TRCT)
+        self.assertEqual(r['data_admissao'], '15/03/2020')
+        self.assertEqual(r['data_demissao'], '10/10/2023')
+
+    def test_trct_apenas_demissao(self):
+        """Caso real do processo 1000023-34: admissão já capturada na petição,
+        mas demissão só aparece no TRCT a >1M chars."""
+        text = """A reclamante foi admitida em 27/07/2015 para exercer a função de líder.
+""" + 'x' * 200000 + """
+DATA DO DESLIGAMENTO                                             05/01/2024
+"""
+        r = extract_employment(text)
+        self.assertEqual(r['data_admissao'], '27/07/2015')
+        self.assertEqual(r['data_demissao'], '05/01/2024',
+                         'Fallback TRCT deve preencher demissão vazia')
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)
