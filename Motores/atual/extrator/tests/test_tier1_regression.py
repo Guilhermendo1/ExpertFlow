@@ -304,5 +304,29 @@ Fato relacionado: dispensado em 12/10/1976 de forma verbal, conforme depoimento.
         # coberta por teste E2E.
 
 
+# ─── Fix 7 (Fase 2.3): Demissão em formulário com linhas pontilhadas ─────────
+
+class TestDemissaoFormularioPontilhado(unittest.TestCase):
+    """Formulários de CTPS/admissão usam linhas pontilhadas para preencher:
+        Admissão: ............... 01/08/2022
+        Demissão: .. .... .... 18/05/2024
+    O pattern precisa tolerar pontos/espaços/hífens entre o campo e a data."""
+
+    def test_demissao_com_pontilhado_curto(self):
+        text = 'Admissão: 01/08/2022   Demissão: ..... 18/05/2024'
+        from extrator.extractors.emprego import extract_employment
+        r = extract_employment(text)
+        self.assertEqual(r['data_demissao'], '18/05/2024')
+
+    def test_demissao_com_pontilhado_longo_com_quebras(self):
+        text = """Cadastro funcional:
+        Admissão: ..................... 01/08/2022
+        Demissão: ........................................ 18/05/2024
+        """
+        from extrator.extractors.emprego import extract_employment
+        r = extract_employment(text)
+        self.assertEqual(r['data_demissao'], '18/05/2024')
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

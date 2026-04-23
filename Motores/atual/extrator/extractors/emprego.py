@@ -233,6 +233,10 @@ def extract_employment(text, reclamada_name=''):
             r'(\d{2}[./]\d{2}[./]\d{4})[^.]{0,50}?(?:demitid|dispensad)',
             r'data\s+de\s+(?:demiss[aã]o|sa[íi]da)[:\s]+(\d{2}[./]\d{2}[./]\d{4})',
             r'contrato\s+encerrado\s+em\s+(\d{2}[./]\d{2}[./]\d{4})',
+            # Formulário com campo + linhas pontilhadas + data:
+            #     "Demissão: .. .......... .... 18/05/2024"
+            # Tolera espaços, pontos e hífens entre "Demissão:" e a data.
+            r'Demiss[ãa]o\s*:\s*[\s\.\-]+?(\d{2}[./]\d{2}[./]\d{4})',
             # Padrão para "desligamento...realizado em DD/MM/YYYY" (comum em txt -layout
             # onde "desligamento" e a data ficam separados por quebras de linha + espaços)
             r'desligamento[^.]{0,150}?(\d{2}[./]\d{2}[./]\d{4})',
