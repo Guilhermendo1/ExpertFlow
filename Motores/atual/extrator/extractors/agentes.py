@@ -142,6 +142,17 @@ def extract_agents(text, ppp_text='', buscar_insal=True, buscar_peric=True):
             start = max(0, m.start() - 300)
             end   = min(len(text), m.end() + 8000)  # 8000: janela ampla p/ capturar agentes distantes
             insal_parts.append(text[start:end])
+
+        # Fallback: sempre que houver PPP/laudo anexado que mencione insalubridade,
+        # append seu conteúdo ao texto de análise. Cobre:
+        #   - petição sem menção (vara 4.0 onde laudo vem no PPP)
+        #   - petição com menção curta mas sem listar agentes (caso comum:
+        #     "requer adicional de insalubridade" — detalhes no laudo técnico)
+        # Usa o PPP INTEIRO porque todo o documento trata dos agentes, não
+        # faz sentido limitar a janela.
+        if ppp_text and re.search(r'insalubridade|agente[s]?\s+insalubre[s]?', ppp_text, re.IGNORECASE):
+            insal_parts.append(ppp_text[:_MAX_PPP_CHARS])
+
         insal_text = unicodedata.normalize('NFC', '\n'.join(insal_parts))
 
         # Ruído: filtrar enumerações genéricas (mesmo padrão do filtro de Químicos)
@@ -327,6 +338,12 @@ def extract_agents(text, ppp_text='', buscar_insal=True, buscar_peric=True):
             start = max(0, m.start() - 300)
             end   = min(len(text), m.end() + 8000)  # 8000: janela ampla consistente com insalubridade
             peric_parts.append(text[start:end])
+
+        # Fallback análogo ao de insalubridade: sempre que PPP/laudo mencionar
+        # periculosidade, append seu conteúdo ao texto de análise.
+        if ppp_text and re.search(r'periculosidade', ppp_text, re.IGNORECASE):
+            peric_parts.append(ppp_text[:_MAX_PPP_CHARS])
+
         peric_text = unicodedata.normalize('NFC', '\n'.join(peric_parts))
 
         # Buscar agentes NR-16 também no texto de insalubridade, pois muitos

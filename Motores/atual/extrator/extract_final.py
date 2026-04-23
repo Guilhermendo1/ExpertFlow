@@ -567,13 +567,32 @@ def process_file(base_name, perito_name=''):
             buscar_insal = 'insalubridade' in pedido_ata.lower()
             buscar_peric = 'periculosidade' in pedido_ata.lower()
         else:
-            # ATA sem pedido → verificar petição como fallback
-            pet_check    = peticao_text if peticao_text else full_text[:50000]
+            # ATA sem pedido → checar múltiplas fontes.
+            # Varas 4.0: petição pode ser curta e laudo anterior vir no ppp_text;
+            # nesse caso o PPP contém a evidência de insalubridade/periculosidade.
+            # Regex simples em ~3MB roda em ~5ms.
+            pet_check = peticao_text if peticao_text else full_text
             buscar_insal = bool(re.search(r'insalubridade', pet_check, re.IGNORECASE))
             buscar_peric = bool(re.search(r'periculosidade', pet_check, re.IGNORECASE))
+            # Fallback: se nem petição nem full mencionaram, mas há PPP com menção → buscar
+            if not buscar_insal and ppp_text:
+                buscar_insal = bool(re.search(r'insalubridade', ppp_text, re.IGNORECASE))
+            if not buscar_peric and ppp_text:
+                buscar_peric = bool(re.search(r'periculosidade', ppp_text, re.IGNORECASE))
             if not buscar_insal and not buscar_peric:
-                # Nem ATA nem petição mencionam — buscar tudo (fallback seguro)
+                # Nada mencionou — buscar tudo (fallback seguro)
                 buscar_insal = buscar_peric = True
+
+        # Upgrade: se pedido parece parcial (só INS ou só PER) mas há sinais
+        # fortes do outro no full_text/ppp_text (cabeçalhos "DO ADICIONAL DE X"
+        # ou "conformidade com pedido de X"), busca ambos. Evita perder agentes
+        # em processos onde o ATA foi mal classificado pelo router.
+        from extrator.extractors.vara_4_0 import _extract_pedido_inline
+        _pedido_inline, _agentes_inline = _extract_pedido_inline(full_text)
+        if 'insalubridade' in _agentes_inline and not buscar_insal:
+            buscar_insal = True
+        if 'periculosidade' in _agentes_inline and not buscar_peric:
+            buscar_peric = True
 
     # Agentes: petição + PPP separados, guiados pela validação ATA-first
     agents = extract_agents(
@@ -582,6 +601,26 @@ def process_file(base_name, perito_name=''):
         buscar_insal=buscar_insal,
         buscar_peric=buscar_peric,
     )
+
+    # Fallback: se petição mencionou insalubridade/periculosidade mas os AGENTES
+    # detalhados estão em outro documento (contestação, laudos anteriores, PPP
+    # não categorizado), re-tenta com full_text. Isso cobre casos onde a petição
+    # só diz "adicional de insalubridade" sem listar ruído/calor/químicos etc.
+    retry = False
+    if buscar_insal and not agents.get('insalubridade'):
+        retry = True
+    if buscar_peric and not agents.get('periculosidade'):
+        retry = True
+    if retry and peticao_text and peticao_text != full_text:
+        agents_full = extract_agents(
+            full_text, ppp_text,
+            buscar_insal=buscar_insal and not agents.get('insalubridade'),
+            buscar_peric=buscar_peric and not agents.get('periculosidade'),
+        )
+        if not agents.get('insalubridade') and agents_full.get('insalubridade'):
+            agents['insalubridade'] = agents_full['insalubridade']
+        if not agents.get('periculosidade') and agents_full.get('periculosidade'):
+            agents['periculosidade'] = agents_full['periculosidade']
 
     # ── Emprego: CTPS (verdade) → TRCT (fallback datas) → petição (só cargo) ──
     _reclamada = cover['reclamada']

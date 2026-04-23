@@ -228,5 +228,53 @@ DATA DO DESLIGAMENTO                                             05/01/2024
                          'Fallback TRCT deve preencher demissão vazia')
 
 
+# ─── Fix 5 (Fase 2.1): Insalubridade com agentes em PPP/laudo anexado ────────
+
+from extrator.extractors.agentes import extract_agents
+
+
+class TestAgentesPpPFallback(unittest.TestCase):
+    """Quando petição não contém os agentes (comum em varas 4.0 e perícias
+    telepresenciais), o laudo técnico pericial vem no PPP. O extractor precisa
+    usar o PPP como fallback."""
+
+    def test_petição_só_pedido_agentes_no_ppp(self):
+        """Petição vazia, agentes detalhados no PPP."""
+        peticao = 'ADICIONAL DE INSALUBRIDADE. Requer pagamento do adicional.'
+        ppp = """LAUDO TÉCNICO PERICIAL - INSALUBRIDADE
+
+        Agentes identificados:
+        - Ruído contínuo superior a 85 dB
+        - Calor (IBUTG acima do limite)
+        - Agentes químicos: solventes, tintas
+        - Agentes biológicos: contato com fluidos
+        - Poeira respirável
+        """
+        r = extract_agents(peticao, ppp, buscar_insal=True, buscar_peric=True)
+        insal = r.get('insalubridade', '') or ''
+        self.assertIn('Ruído', insal, f'Ruído deveria aparecer. Got: {insal}')
+        self.assertIn('Calor', insal, f'Calor deveria aparecer. Got: {insal}')
+        self.assertIn('Químico', insal, f'Químico deveria aparecer. Got: {insal}')
+
+    def test_ppp_sem_mencao_insalubridade_nao_dispara_fallback(self):
+        """Se PPP existe mas não fala de insalubridade, fallback não dispara
+        (não inventa agentes)."""
+        peticao = 'Texto sem menção a insalubridade nem agentes.'
+        ppp = 'PROCURAÇÃO — documento administrativo sem relação com perícia.'
+        r = extract_agents(peticao, ppp, buscar_insal=True, buscar_peric=True)
+        insal = r.get('insalubridade', '') or ''
+        self.assertEqual(insal, '', f'Não deveria achar agentes. Got: {insal}')
+
+    def test_periculosidade_fallback_ppp(self):
+        peticao = 'Requer adicional de periculosidade.'
+        ppp = """LAUDO DE PERICULOSIDADE
+        Exposição a inflamáveis: gasolina e diesel
+        Atividades em instalação de energia elétrica energizada.
+        """
+        r = extract_agents(peticao, ppp, buscar_insal=False, buscar_peric=True)
+        peric = r.get('periculosidade', '') or ''
+        self.assertIn('Inflamáveis', peric)
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)
