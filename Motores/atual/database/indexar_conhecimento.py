@@ -11,8 +11,7 @@ import re
 import subprocess
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from supabase_client import _post, _get, _delete
+from database.supabase_client import _post, _get, _delete
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent.parent
 CONHECIMENTO_DIR = BASE_DIR / "Base_Conhecimento"

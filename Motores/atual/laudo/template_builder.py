@@ -825,7 +825,7 @@ def _generate_marker_map(path, detected, replacements, tipo_laudo, perito_name,
         f"## Como Usar",
         f"",
         f"1. Os 3 templates (INS, PER, INS+PER) estão na pasta `Templates/`",
-        f"2. O motor v6 (`gerar_pre_laudo_v6.py`) usa estes templates automaticamente",
+        f"2. O motor v7 (`gerar_pre_laudo_v7.py`) usa estes templates automaticamente",
         f"3. Para atualizar: edite o laudo modelo e rode `template_builder.py` novamente",
         f"4. Os templates PER e INS+PER foram gerados como cópia do base ({tipo_laudo})",
         f"   → Em v1, adapte manualmente as seções de periculosidade",
@@ -896,8 +896,7 @@ def _load_from_excel(num_processo):
     # Tentar Supabase primeiro
     try:
         import sys
-        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'database'))
-        from supabase_client import get_processo
+        from database.supabase_client import get_processo
         proc = get_processo(num_processo)
         if proc:
             print(f"  → Dados carregados do Supabase: {num_processo}")

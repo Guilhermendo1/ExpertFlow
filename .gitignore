@@ -49,3 +49,23 @@ Arquivo_Historico/
 
 # Processos (workspace specific)
 Processos/
+
+# Claude sessions (local state)
+.claude/
+.claude-flow/
+.swarm/
+
+# Large data / sensitive workspaces (root-level only)
+/Base_Conhecimento/
+/Base_Pericias.xlsx
+/smartflow-docs.zip
+/smartflow-docs/
+/Checklist/
+/Laudos/
+/Pre_Laudos/
+/Templates/
+/Dados/
+/Docs/
+
+# Python build artifacts (editable install)
+Motores/atual/smartflow.egg-info/

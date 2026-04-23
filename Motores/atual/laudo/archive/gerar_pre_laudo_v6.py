@@ -175,9 +175,18 @@ RESULTS_JSON = BASE_DIR / "Dados" / "json" / "results.json"
 BASE_PERICIAS = BASE_DIR / "Base_Pericias.xlsx"
 EXTRACTOR_PATH = Path(__file__).resolve().parent / "extract_checklist_v2.py"
 
-# Detectar scripts office
+# Detectar scripts office (busca em múltiplos locais possíveis)
 import glob as _glob
-_pack_candidates = _glob.glob('/sessions/*/mnt/.skills/skills/docx/scripts/office/pack.py')
+_pack_search_paths = [
+    '/sessions/*/mnt/.skills/skills/docx/scripts/office/pack.py',
+    str(Path.home() / '.claude/skills/*/docx/scripts/office/pack.py'),
+    str(BASE_DIR / 'scripts/office/pack.py'),
+]
+_pack_candidates = []
+for _pattern in _pack_search_paths:
+    _pack_candidates = _glob.glob(_pattern)
+    if _pack_candidates:
+        break
 OFFICE_SCRIPTS = Path(_pack_candidates[0]).parent if _pack_candidates else None
 
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"

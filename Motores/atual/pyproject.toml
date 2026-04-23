@@ -1,0 +1,55 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "smartflow"
+version = "0.1.0"
+description = "Pipeline de extração e automação de perícias trabalhistas TRT2/PJe"
+requires-python = ">=3.9"
+authors = [
+    { name = "Guilherme Nunes" },
+]
+dependencies = [
+    "anthropic",
+    "pdfplumber",
+    "pypdfium2",
+    "python-dotenv",
+    "python-docx",
+    "openpyxl",
+    "psycopg2-binary",
+    "python-dateutil",
+    "certifi",
+    "requests",
+]
+
+[project.optional-dependencies]
+ml = [
+    "sentence-transformers",
+    "numpy",
+]
+
+[tool.setuptools]
+# Top-level packages e módulo solto
+py-modules = ["config", "utils_llm"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = [
+    "checklist*",
+    "database*",
+    "esclarecimentos*",
+    "extrator*",
+    "honorarios*",
+    "laudo*",
+]
+exclude = [
+    "Dados*",
+    "docs*",
+    "agente_pesquisa*",
+    "chat*",
+    "mcp_supabase*",
+    "*archive*",
+    "*__pycache__*",
+    "*tests*",
+]

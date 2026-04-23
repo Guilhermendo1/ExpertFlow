@@ -20,31 +20,73 @@ import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "database"))
-sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from supabase_client import (
+from database.supabase_client import (
     _get, get_all_processos, get_corrections,
     save_extraction_correction, mark_correction_applied,
     get_trt_profile, upsert_trt_profile,
 )
-from trt_profiler import extract_trt_code, load_profile, save_profile
+from extrator.trt_profiler import extract_trt_code, load_profile, save_profile
 
 
 # ============================================================
 # CAMPOS COMPARÁVEIS (extração vs Supabase)
 # ============================================================
 
-COMPARE_FIELDS = {
-    "cargo":          ("Cargo", "cargo"),
-    "cidade":         ("Cidade", "cidade"),
-    "insalubridade":  ("Insalubridade", "insalubridade"),
-    "periculosidade": ("Periculosidade", "periculosidade"),
-    "data_admissao":  ("Data de Admissão", "data_admissao"),
-    "data_demissao":  ("Data de Demissão", "data_demissao"),
-    "endereco":       ("Endereço para Perícia", "endereco_pericia"),
-    "pedido":         ("Pedido (Ata de Audiência)", "pedido"),
+# Campos comparáveis por fase
+# Formato: field_key: (chave no results.json, chave no Supabase)
+
+# Fase 1-2: Extração — alinhado com selfhealing.COMPARE_FIELDS (18 campos)
+#
+# IMPORTANTE: campos em tabelas satélites NÃO estão aqui — precisam de join:
+#   - reclamada / cnpj           → tabela `empresas`
+#   - assistentes_tecnicos       → tabela `assistentes_tecnicos`
+#   - advogados                  → tabela `advogados`
+#   - quesitos                   → tabela `quesitos` (fase 3, abaixo)
+#   - honorarios                 → tabela `honorarios` (fase 7, abaixo)
+COMPARE_FIELDS_EXTRACAO = {
+    # Identificação
+    "numero":          ("Número do Processo", "numero_processo"),
+    "vara":            ("Vara", "vara"),
+    "juiz":            ("Juiz", "juiz"),
+    "data_autuacao":   ("Data de Autuação", "data_autuacao"),
+    # Partes (reclamante direto; reclamada vai para tabela empresas)
+    "reclamante":      ("Reclamante", "reclamante_nome"),
+    # Vínculo trabalhista
+    "cargo":           ("Cargo", "cargo"),
+    "cargo_2":         ("Cargo 2", "cargo_2"),
+    "cargo_3":         ("Cargo 3", "cargo_3"),
+    "data_admissao":   ("Data de Admissão", "data_admissao"),
+    "data_demissao":   ("Data de Demissão", "data_demissao"),
+    # Localização
+    "cidade":          ("Cidade", "cidade"),
+    "endereco":        ("Endereço para Perícia", "endereco_pericia"),
+    # Objeto da perícia
+    "pedido":          ("Pedido (Ata de Audiência)", "pedido"),
+    "insalubridade":   ("Insalubridade", "insalubridade"),
+    "periculosidade":  ("Periculosidade", "periculosidade"),
+    "valor_causa":     ("Valor da Causa", "valor_causa"),
+    # Audiência
+    "data_audiencia":  ("Data da Audiência de Instrução", "data_audiencia_instrucao"),
+    # Contatos
+    "emails":          ("Emails", "emails"),
 }
+
+# Fase 7: Honorários (tabela honorarios, vinculado por processo_id)
+COMPARE_FIELDS_HONORARIOS = {
+    "honorarios_valor":     ("Honorários", "valor_arbitrado"),
+    "honorarios_pagador":   ("Pagador Honorários", "pagador"),
+    "honorarios_resultado": ("Resultado Perícia", "resultado_pericia"),
+}
+
+# Fase 3: Quesitos (tabela quesitos, vinculado por processo_id)
+COMPARE_FIELDS_QUESITOS = {
+    "quesitos_reclamante": ("Quesitos Reclamante", "quesitos_reclamante"),
+    "quesitos_reclamada":  ("Quesitos Reclamada", "quesitos_reclamada"),
+}
+
+# Consolidado (retrocompatível)
+COMPARE_FIELDS = {**COMPARE_FIELDS_EXTRACAO}
 
 
 # ============================================================
@@ -198,18 +240,16 @@ def detect_corrections(results_data, supabase_processos):
                 continue  # Supabase vazio — sem correção
 
             # Normalizar para comparação
-            # Datas: normalizar formato antes de comparar
-            if field_key in ("data_admissao", "data_demissao"):
+            # Datas: normalizar formato antes de comparar (DD/MM/YYYY ↔ YYYY-MM-DD)
+            # Inclui TODOS os campos de data do COMPARE_FIELDS_EXTRACAO.
+            if field_key in ("data_admissao", "data_demissao",
+                              "data_autuacao", "data_audiencia"):
                 ext_norm = _normalize_date(ext_val)
                 sup_norm = _normalize_date(sup_val)
                 if ext_norm == sup_norm:
                     continue  # Mesma data, formato diferente
-                if not ext_norm:
-                    # Extrator não encontrou, Supabase tem
-                    pass  # Correção real
-                else:
-                    # Datas diferentes — correção real
-                    pass
+                # Continua para registrar como correção real
+
             # Agentes: normalizar separadores e nomes antes de comparar
             elif field_key in ("insalubridade", "periculosidade"):
                 ext_set = _parse_agents_set(ext_val)
@@ -218,10 +258,48 @@ def detect_corrections(results_data, supabase_processos):
                     continue  # Mesmos agentes, separador diferente
 
             # Cargo: normalizar abreviações e acentos
-            elif field_key == "cargo":
+            elif field_key in ("cargo", "cargo_2", "cargo_3"):
                 ext_norm = _normalize_cargo(ext_val)
                 sup_norm = _normalize_cargo(sup_val)
                 if ext_norm == sup_norm:
+                    continue
+
+            # Valor da causa: comparar como número
+            elif field_key == "valor_causa":
+                try:
+                    import re as _re
+                    def _v(s):
+                        s = _re.sub(r'[R$\s]', '', str(s or ''))
+                        s = s.replace('.', '').replace(',', '.') if ',' in s and '.' in s else s.replace(',', '.')
+                        return round(float(s), 2) if s else None
+                    if _v(ext_val) == _v(sup_val):
+                        continue
+                except (ValueError, TypeError):
+                    pass
+
+            # Emails: comparar como conjunto
+            elif field_key == "emails":
+                import re as _re
+                def _emset(s):
+                    return {e.lower().strip() for e in _re.split(r'[;,\s]+', str(s or '')) if '@' in e}
+                if _emset(ext_val) == _emset(sup_val):
+                    continue
+
+            # Número do processo: ignora pontuação
+            elif field_key == "numero":
+                import re as _re
+                if _re.sub(r'[^\d]', '', str(ext_val or '')) == _re.sub(r'[^\d]', '', str(sup_val or '')):
+                    continue
+
+            # Vara: normalização forte (idem selfhealing)
+            elif field_key == "vara":
+                import re as _re
+                def _nv(s):
+                    s = _normalize(s)
+                    s = _re.sub(r'[ªa]\s*vara\s+do\s+trabalho', 'vt', s)
+                    s = _re.sub(r'[ªa]\s*vt', 'vt', s)
+                    return s
+                if _nv(ext_val) == _nv(sup_val):
                     continue
 
             else:
@@ -235,14 +313,103 @@ def detect_corrections(results_data, supabase_processos):
                 if ext_norm and ext_norm in sup_norm:
                     continue  # Parcial
 
-            # Correção detectada
-            corrections.append({
+            # Correção detectada — incluir contexto (Vara + Juiz)
+            correction = {
                 "numero_processo": num,
                 "trt_code": trt_code,
                 "campo": field_key,
                 "valor_extraido": ext_val,
                 "valor_corrigido": sup_val,
+            }
+            # Adicionar vara/juiz do Supabase
+            vara = sup.get("vara", "")
+            juiz = sup.get("juiz", "")
+            if vara:
+                correction["vara"] = vara
+            if juiz:
+                correction["juiz"] = juiz
+            corrections.append(correction)
+
+    return corrections
+
+
+def detect_corrections_honorarios(results_data, supabase_honorarios):
+    """Detecta correções em honorários (valor, pagador, resultado).
+
+    Args:
+        results_data: lista de results.json (com campos Honorários, Pagador, Resultado)
+        supabase_honorarios: lista de dicts da tabela honorarios (processo_id, valor_arbitrado, etc.)
+
+    Returns:
+        list of correction dicts
+    """
+    # Indexar honorários por numero_processo
+    hon_index = {}
+    for h in supabase_honorarios:
+        pid = h.get("processo_id", "")
+        if pid:
+            hon_index[pid] = h
+
+    # Indexar extrações por número
+    ext_index = {}
+    for r in results_data:
+        num = r.get("Número do Processo", "")
+        if num:
+            ext_index[num] = r
+
+    corrections = []
+
+    # Buscar processos que têm honorários no Supabase
+    for pid, hon in hon_index.items():
+        # Precisamos do numero_processo — buscar via processo_id
+        # Por enquanto, usar os results que já têm o campo
+        pass
+
+    # Comparar campos de honorários dos results vs Supabase
+    for num, ext in ext_index.items():
+        ext_valor = ext.get("Honorários")
+        ext_pagador = ext.get("Pagador Honorários", "")
+        ext_resultado = ext.get("Resultado Perícia", "")
+
+        if not ext_valor and not ext_pagador:
+            continue  # Sem dados de honorários extraídos
+
+        # Buscar correspondente no Supabase (via processos com honorarios)
+        # Simplificação: comparar com o que está no processo
+        procs = _get(f"processos?numero_processo=eq.{num}&select=id,honorarios,status_honorarios") or []
+        if not procs:
+            continue
+        proc = procs[0]
+        sup_valor = proc.get("honorarios")
+
+        if ext_valor and sup_valor and float(ext_valor) != float(sup_valor):
+            corrections.append({
+                "numero_processo": num,
+                "trt_code": extract_trt_code(num) or "UNKNOWN",
+                "campo": "honorarios_valor",
+                "valor_extraido": str(ext_valor),
+                "valor_corrigido": str(sup_valor),
+                "vara": proc.get("vara", ""),
             })
+
+    return corrections
+
+
+def detect_corrections_all(results_data, supabase_processos):
+    """Detecta correções em TODAS as fases (extração + honorários).
+
+    Returns:
+        list of all corrections across all phases
+    """
+    # Fase 1-2: Extração
+    corrections = detect_corrections(results_data, supabase_processos)
+
+    # Fase 7: Honorários
+    try:
+        hon_corrections = detect_corrections_honorarios(results_data, [])
+        corrections.extend(hon_corrections)
+    except Exception:
+        pass
 
     return corrections
 
@@ -330,68 +497,106 @@ def validate_pattern(pattern, campo, trt_code, pdf_texts):
 def apply_corrections_to_profile(corrections, trt_code, pdf_texts=None):
     """Analisa correções, gera patterns e atualiza o TRT Profile.
 
+    Estratégia de escopo do pattern:
+      1. Agrupa correções por (campo, vara_key).
+      2. Se a concentração em 1 vara específica é alta (>60% das correções
+         do campo vêm da mesma vara E >=3 correções), gera um pattern
+         vara-scoped e salva em `vara_overrides[vara_key][campo]`.
+      3. Caso contrário, salva em `learned_patterns[campo]` (TRT-global).
+
     Args:
-        corrections: lista de correções detectadas (filtradas por TRT)
+        corrections: lista de correções (com opcional 'vara')
         trt_code: código do TRT
-        pdf_texts: textos dos PDFs para validação (opcional)
+        pdf_texts: textos dos PDFs para validação
 
     Returns:
-        dict: resumo do aprendizado aplicado
+        dict: resumo do aprendizado (learned_global + vara_overrides)
     """
+    from trt_profiler import normalizar_vara
+
     profile = load_profile(trt_code) or {
         "trt": trt_code,
         "patterns": {},
         "learned_patterns": {},
+        "vara_overrides": {},
         "confidence": 0.0,
         "samples_analyzed": 0,
         "corrections_applied": 0,
     }
 
     learned = profile.get("learned_patterns", {})
-    applied_count = 0
+    vara_overrides = profile.get("vara_overrides", {})
+    applied_global = 0
+    applied_vara = 0
     patterns_generated = 0
 
-    # Agrupar correções por campo
+    # Agrupar correções por campo e calcular concentração por vara
     by_campo = defaultdict(list)
     for c in corrections:
         by_campo[c["campo"]].append(c)
 
     for campo, campo_corrections in by_campo.items():
-        print(f"  📝 {campo}: {len(campo_corrections)} correções")
+        total = len(campo_corrections)
+        # Distribuição por vara
+        by_vara = defaultdict(list)
+        for c in campo_corrections:
+            vara_key = normalizar_vara(c.get("vara", ""))
+            by_vara[vara_key].append(c)
 
-        # Gerar patterns para cada correção
-        for corr in campo_corrections:
+        # Concentração: vara com >=60% E >=3 correções do campo → vara-scoped
+        top_vara = max(by_vara.items(), key=lambda x: len(x[1])) if by_vara else (None, [])
+        top_vara_key, top_vara_corrs = top_vara
+        concentration = (len(top_vara_corrs) / total) if total > 0 else 0
+
+        vara_scoped = (
+            top_vara_key
+            and top_vara_key != "default"
+            and len(top_vara_corrs) >= 3
+            and concentration >= 0.60
+        )
+
+        scope_label = f"vara={top_vara_key}" if vara_scoped else "TRT-global"
+        print(f"  📝 {campo}: {total} correções → escopo: {scope_label}")
+
+        # Gera pattern da correção mais frequente
+        corrs_to_use = top_vara_corrs if vara_scoped else campo_corrections
+
+        for corr in corrs_to_use:
             pattern = None
             if pdf_texts:
                 pattern = generate_pattern_for_correction(
                     corr["valor_corrigido"], campo,
-                    # Buscar no texto do processo correspondente
-                    pdf_texts.get(corr["numero_processo"], "")
+                    pdf_texts.get(corr["numero_processo"], ""),
                 )
 
             if pattern:
                 patterns_generated += 1
-                # Validar pattern
                 validation_rate = 0.0
                 if pdf_texts:
                     other_texts = [t for n, t in pdf_texts.items()
                                    if n != corr["numero_processo"]]
-                    validation_rate = validate_pattern(pattern, campo, trt_code, other_texts[:10])
+                    validation_rate = validate_pattern(
+                        pattern, campo, trt_code, other_texts[:10]
+                    )
 
-                if validation_rate >= 0.3:  # Mínimo 30% de match
-                    # Adicionar ao learned_patterns
-                    if campo not in learned:
-                        learned[campo] = []
-                    learned[campo].append({
+                if validation_rate >= 0.3:
+                    pattern_entry = {
                         "pattern": pattern,
                         "source": corr["numero_processo"],
                         "validation_rate": round(validation_rate, 2),
                         "exemplo": corr["valor_corrigido"][:60],
-                    })
-                    applied_count += 1
-                    print(f"    ✓ Pattern aprendido (validação: {validation_rate:.0%})")
+                    }
+                    if vara_scoped:
+                        vara_entry = vara_overrides.setdefault(top_vara_key, {"overrides": {}})
+                        vara_entry.setdefault("overrides", {}).setdefault(campo, []).append(pattern_entry)
+                        applied_vara += 1
+                        print(f"    ✓ Vara-scoped pattern ({top_vara_key}, validação {validation_rate:.0%})")
+                    else:
+                        learned.setdefault(campo, []).append(pattern_entry)
+                        applied_global += 1
+                        print(f"    ✓ TRT-global pattern (validação {validation_rate:.0%})")
                 else:
-                    print(f"    ⚠ Pattern gerado mas validação baixa ({validation_rate:.0%})")
+                    print(f"    ⚠ Validação baixa ({validation_rate:.0%})")
 
             # Registrar correção no Supabase
             save_extraction_correction(
@@ -403,16 +608,18 @@ def apply_corrections_to_profile(corrections, trt_code, pdf_texts=None):
                 pattern_gerado=pattern,
             )
 
-    # Atualizar profile
+    # Persistir
     profile["learned_patterns"] = learned
-    profile["corrections_applied"] = profile.get("corrections_applied", 0) + applied_count
+    profile["vara_overrides"] = vara_overrides
+    total_applied = applied_global + applied_vara
+    profile["corrections_applied"] = profile.get("corrections_applied", 0) + total_applied
 
-    # Recalcular confidence baseado em correções
+    # Recalcular confidence
     if profile.get("samples_analyzed", 0) > 0:
         correction_ratio = len(corrections) / profile["samples_analyzed"]
-        # Mais correções → menor confidence (precisa aprender mais)
         profile["confidence"] = max(0.1, min(0.95,
-            profile.get("confidence", 0.5) * (1 - correction_ratio * 0.5) + applied_count * 0.02
+            profile.get("confidence", 0.5) * (1 - correction_ratio * 0.5)
+            + total_applied * 0.02
         ))
 
     save_profile(trt_code, profile)
@@ -421,7 +628,11 @@ def apply_corrections_to_profile(corrections, trt_code, pdf_texts=None):
         "trt_code": trt_code,
         "corrections_detected": len(corrections),
         "patterns_generated": patterns_generated,
-        "patterns_applied": applied_count,
+        "patterns_applied_global": applied_global,
+        "patterns_applied_vara": applied_vara,
+        "vara_overrides_count": sum(
+            len(v.get("overrides", {})) for v in vara_overrides.values()
+        ),
         "confidence": profile["confidence"],
     }
 

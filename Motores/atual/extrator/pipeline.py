@@ -30,15 +30,13 @@ from pathlib import Path
 # Path setup — must happen before any local imports
 # ---------------------------------------------------------------------------
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, SCRIPT_DIR)
-sys.path.insert(0, os.path.join(SCRIPT_DIR, '..', 'database'))
 
-from capa_extractor import CapaExtractor
-from router import Router
-from trt import TRTRegistry
+from extrator.capa_extractor import CapaExtractor
+from extrator.router import Router
+from extrator.trt import TRTRegistry
 
 # Ensure TRT2 is registered (imported for side-effect)
-from trt import trt2  # noqa: F401
+from extrator.trt import trt2  # noqa: F401
 
 
 # ---------------------------------------------------------------------------
@@ -95,7 +93,7 @@ def process_single(txt_path: str, perito_name: str = '',
         # Fallback: if routing fails (bad process number, unknown TRT),
         # use the default TRT2 extractor
         print(f'  ROUTE: FALLBACK (error: {exc})')
-        from trt.trt2 import TRT2Extractor
+        from extrator.trt.trt2 import TRT2Extractor
         decision = None
 
         class _FallbackDecision:

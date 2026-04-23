@@ -658,8 +658,23 @@ def migrar_agentes(rows, processo_id_map):
                             })
 
     if assoc:
-        result = supabase_insert("processo_agentes", assoc)
-        print(f"  {len(result)} associações inseridas")
+        # Usar upsert para ignorar duplicatas (UNIQUE constraint em processo_id+agente_id)
+        try:
+            result = supabase_insert("processo_agentes", assoc)
+            print(f"  {len(result)} associações inseridas")
+        except Exception as e:
+            if "23505" in str(e):
+                # Inserir uma por uma, ignorando duplicatas
+                inserted = 0
+                for a in assoc:
+                    try:
+                        supabase_insert("processo_agentes", [a])
+                        inserted += 1
+                    except Exception:
+                        pass
+                print(f"  {inserted}/{len(assoc)} associações inseridas (duplicatas ignoradas)")
+            else:
+                raise
 
 
 # ============================================================

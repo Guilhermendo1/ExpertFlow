@@ -12,11 +12,17 @@ import re
 import shutil
 import zipfile
 import subprocess
+import logging
 from datetime import datetime
 from lxml import etree
+from pathlib import Path
 
-# Adicionar database/ ao path para supabase_client
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'database'))
+# Adicionar database/ e config ao path
+try:
+    from config import get_logger
+    log = get_logger("gerar_checklist")
+except ImportError:
+    log = logging.getLogger("smartflow.gerar_checklist")
 
 # ── Caminhos ──────────────────────────────────────────────────────────────────
 BASE_DIR       = os.path.dirname(os.path.abspath(__file__))
@@ -376,7 +382,7 @@ def _load_from_results_json(numero_processo):
 
 def load_processo(numero_processo):
     """Carrega dados de um processo do Supabase. Fallback: results.json."""
-    from supabase_client import get_processo
+    from database.supabase_client import get_processo
 
     proc = get_processo(numero_processo)
     if not proc:
@@ -443,7 +449,7 @@ def load_processo(numero_processo):
 
 def list_processos():
     """Lista todos os processos do Supabase."""
-    from supabase_client import get_all_processos
+    from database.supabase_client import get_all_processos
     procs = get_all_processos()
     return procs
 

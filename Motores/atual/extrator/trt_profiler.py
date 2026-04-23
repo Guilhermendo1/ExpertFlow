@@ -17,8 +17,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "database"))
-from supabase_client import get_trt_profile, upsert_trt_profile, _get
+from database.supabase_client import get_trt_profile, upsert_trt_profile, _get
 
 
 # ============================================================
@@ -211,6 +210,166 @@ def generate_profile(analyses, trt_code):
     }
 
     return profile
+
+
+def normalizar_vara(vara_raw: str) -> str:
+    """Normaliza nome da Vara para key consistente de agrupamento.
+
+    Objetivo: produzir a MESMA key para variações da mesma vara:
+      - "89ª Vara do Trabalho de São Paulo"  ─┐
+      - "89ª de São Paulo"                    ├─→ "89a Vara Sao Paulo"
+      - "89ª VT de São Paulo"                 ─┘
+
+      - "1º Núcleo de Justiça"                ─→ "1o Nucleo"
+      - "1º Núcleo de Justiça 4.0"            ─→ "1o Nucleo 4.0"
+      - "AJUDE 4.0" / "Ajude 4.0"             ─→ "AJUDE 4.0"
+    """
+    if not vara_raw:
+        return "default"
+    vara = vara_raw.strip()
+
+    # Rejeita raws suspeitos (texto longo = audiência colada como vara)
+    if len(vara) > 120:
+        return "default"
+
+    # AJUDE 4.0
+    if re.search(r'AJUDE', vara, re.IGNORECASE):
+        return "AJUDE 4.0"
+
+    # Núcleo 4.0
+    m = re.match(r'(\d+)[ºo°]?\s*N[uú]cleo.*4\.0', vara, re.IGNORECASE)
+    if m:
+        return f"{m.group(1)}o Nucleo 4.0"
+
+    # Núcleo (sem 4.0)
+    m = re.match(r'(\d+)[ºo°]?\s*N[uú]cleo', vara, re.IGNORECASE)
+    if m:
+        return f"{m.group(1)}o Nucleo"
+
+    # Nª [Vara|VT] [do Trabalho] [de Cidade]
+    # Aceita formato curto "Nª de Cidade" (sem "Vara"/"VT" literal).
+    # Exclui "Nª Região/Turma/Seção" (não são varas).
+    m = re.match(r'(\d+)[ªaº]', vara)
+    if m:
+        num = m.group(1)
+        # Filtro: rejeitar "2ª Região", "5ª Turma", "3ª Seção"
+        if re.match(rf'^\s*{num}[ªaº]\s*(?:Regi[ãa]o|Turma|Se[çc][ãa]o)',
+                    vara, re.IGNORECASE):
+            pass  # cai para fallbacks abaixo
+        else:
+            cidade = _extract_cidade_from_vara(vara)
+            key = f"{num}a Vara"
+            if cidade:
+                key += f" {cidade}"
+            return key
+
+    # Vara do Trabalho de Cidade (sem número)
+    m = re.match(r'Vara\s+do\s+Trabalho\s+de\s+(.+)', vara, re.IGNORECASE)
+    if m:
+        cidade = _clean_cidade(m.group(1).strip())
+        return f"Vara {cidade[:30]}"
+
+    return vara[:30]
+
+
+def _extract_cidade_from_vara(vara_raw: str) -> str:
+    """Extrai nome da cidade do texto da vara. Retorna '' se não achar."""
+    # "...de São Paulo" ou "...de São Paulo - SP" ou "...de Cajamar/SP"
+    m = re.search(
+        r'de\s+([A-ZÀ-Ú][A-Za-zÀ-úà-ü]+(?:\s+(?:de\s+|da\s+|do\s+|dos\s+|das\s+|e\s+)?[A-ZÀ-Ú]?[A-Za-zÀ-úà-ü]+)*)',
+        vara_raw,
+    )
+    if not m:
+        return ''
+    return _clean_cidade(m.group(1).strip())
+
+
+def _clean_cidade(cidade: str) -> str:
+    """Normaliza string de cidade: remove sufixos (UF), acentos irrelevantes, espaços."""
+    # Remove sufixos tipo "- SP", "/SP", ", SP"
+    cidade = re.sub(r'\s*[\-,/]\s*[A-Z]{2}\s*$', '', cidade)
+    # Remove "do Trabalho" se colar
+    cidade = re.sub(r'\s+do\s+Trabalho.*$', '', cidade, flags=re.IGNORECASE)
+    # Remove espaços múltiplos
+    cidade = re.sub(r'\s+', ' ', cidade).strip()
+    # Sem acentos na key, mas preserva title case
+    import unicodedata
+    nfd = unicodedata.normalize('NFD', cidade)
+    cidade = ''.join(c for c in nfd if unicodedata.category(c) != 'Mn')
+    return cidade
+
+
+def register_vara_seen(trt_code: str, vara_raw: str) -> bool:
+    """Registra que uma vara foi vista num processo do TRT.
+
+    Operação leve: carrega o profile, adiciona a vara em `varas_conhecidas`
+    (se ainda não estiver) e salva. Não regenera patterns nem confidence.
+
+    Returns:
+        True se uma nova vara foi adicionada, False se já conhecida.
+    """
+    if not trt_code or not vara_raw:
+        return False
+
+    vara_key = normalizar_vara(vara_raw)
+    if vara_key == "default":
+        return False
+
+    profile = load_profile(trt_code) or {
+        "trt": trt_code,
+        "varas_conhecidas": [],
+        "patterns": {},
+        "learned_patterns": {},
+        "vara_overrides": {},
+        "context_patterns": {},
+        "confidence": 0.0,
+        "samples_analyzed": 0,
+        "corrections_applied": 0,
+    }
+
+    varas = set(profile.get("varas_conhecidas", []))
+    if vara_key in varas:
+        return False
+
+    varas.add(vara_key)
+    profile["varas_conhecidas"] = sorted(varas)
+    save_profile(trt_code, profile)
+    return True
+
+
+def load_extraction_config(trt_code: str, vara_nome: str = "") -> dict:
+    """Carrega config de extração: TRT base + Vara overrides.
+
+    Returns:
+        dict com patterns, learned_patterns, overrides, context_patterns
+    """
+    profile = load_profile(trt_code)
+    if not profile:
+        return {}
+
+    config = {
+        "patterns": profile.get("patterns", {}),
+        "learned_patterns": profile.get("learned_patterns", {}),
+        "overrides": {},
+        "context_patterns": {},
+        "vara": normalizar_vara(vara_nome),
+    }
+
+    # Aplicar vara overrides
+    vara_key = config["vara"]
+    vara_data = profile.get("vara_overrides", {}).get(vara_key, {})
+    if vara_data.get("overrides"):
+        config["overrides"] = vara_data["overrides"]
+
+    # Carregar context patterns para esta vara
+    for campo, patterns in profile.get("context_patterns", {}).items():
+        for p in patterns:
+            ctx = p.get("context", {})
+            ctx_vara = normalizar_vara(ctx.get("vara", ""))
+            if not ctx_vara or ctx_vara == "default" or ctx_vara == vara_key:
+                config["context_patterns"].setdefault(campo, []).append(p)
+
+    return config
 
 
 def load_profile(trt_code, cache={}):
