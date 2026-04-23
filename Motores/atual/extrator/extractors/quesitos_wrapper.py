@@ -10,6 +10,57 @@ except ImportError:
     log = logging.getLogger("smartflow.extractor")
 
 
+def _extract_quesitos_peticao_inline(full_text: str, parte: str = 'reclamante') -> str:
+    """Fallback: extrai quesitos embutidos na petição inicial com numeração romana.
+
+    Usado quando quesitos_v2 retorna vazio para uma parte. Alguns advogados
+    colocam os quesitos diretamente na petição inicial (em numeração romana:
+    i), ii), iii)...), em vez de enviar doc separado de "Apresentação de Quesitos".
+
+    Args:
+        full_text: texto completo do processo
+        parte: 'reclamante' ou 'reclamada'
+
+    Returns:
+        String formatada com itens numerados, ou '' se não encontrar.
+    """
+    if not full_text:
+        return ''
+
+    # Heurística: procurar frase "quesitos do Reclamante/Reclamada" + bloco romano
+    if parte == 'reclamante':
+        trigger_pat = r'(?:apresentar|formular|os)\s+quesitos\s+do\s+Reclamante'
+    else:
+        trigger_pat = r'(?:apresentar|formular|os)\s+quesitos\s+da\s+Reclamada'
+
+    m = re.search(trigger_pat, full_text, re.IGNORECASE)
+    if not m:
+        return ''
+
+    # Pega chunk de ~5000 chars após o trigger
+    start = m.end()
+    chunk = full_text[start:start + 5000]
+
+    # Usa RomanItemExtractor via extract_items (detecta automaticamente o modo)
+    try:
+        from extrator.quesitos_v2.quesitos.item_extractor import extract_items, _has_roman_items
+        lines = chunk.splitlines()
+        if not _has_roman_items(lines):
+            return ''
+        items = extract_items(chunk)
+    except ImportError:
+        return ''
+
+    if not items:
+        return ''
+
+    # Formatar como o v2 formata
+    return '\n'.join(
+        f'{i}. {it.texto[:220] + ("…" if len(it.texto) > 220 else "")}'
+        for i, it in enumerate(items, 1)
+    )
+
+
 def extract_quesitos(intimacao_text: str, full_text: str = '',
                      reclamante_name: str = '', reclamada_name: str = '',
                      contest_text: str = '') -> dict:
@@ -39,6 +90,23 @@ def extract_quesitos(intimacao_text: str, full_text: str = '',
         rte_str = _format_items(result.reclamante)
         rda_str = _format_items(result.reclamada)
         jui_str = _format_items(result.juizo)
+
+        # ── Fallback: quesitos embutidos na petição (numeração romana) ──
+        # Quando advogado coloca quesitos direto na petição inicial em vez
+        # de enviar doc separado de "Apresentação de Quesitos".
+        if not rte_str:
+            rte_inline = _extract_quesitos_peticao_inline(full_text, parte='reclamante')
+            if rte_inline:
+                rte_str = rte_inline
+                log.info('Quesitos reclamante: fallback inline (petição) pegou %d itens',
+                         rte_inline.count('\n') + 1)
+
+        if not rda_str:
+            rda_inline = _extract_quesitos_peticao_inline(full_text, parte='reclamada')
+            if rda_inline:
+                rda_str = rda_inline
+                log.info('Quesitos reclamada: fallback inline (petição) pegou %d itens',
+                         rda_inline.count('\n') + 1)
 
         all_parts = []
         if rte_str:

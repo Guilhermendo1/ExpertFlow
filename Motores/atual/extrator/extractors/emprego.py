@@ -170,7 +170,7 @@ def extract_employment(text, reclamada_name=''):
 
     if not r['data_admissao']:
         for pat in [
-            r'admitid[ao][^.]{0,100}?(\d{2}[./]\d{2}[./]\d{4})',
+            r'admitid\s*[ao][^.]{0,100}?(\d{2}[./]\d{2}[./]\d{4})',
             r'contratad[ao]\s+na\s+data\s+de\s+(\d{2}[./]\d{2}[./]\d{4})',
             r'contratad[ao][^.]{0,100}?aos\s+(\d{2}[./]\d{2}[./]\d{4})',
             r'contratad[ao][^.]{0,100}?em\s+(\d{2}[./]\d{2}[./]\d{4})',
@@ -184,7 +184,7 @@ def extract_employment(text, reclamada_name=''):
 
     if not r['data_admissao']:
         for pat in [
-            r'admitid[ao][^.]{0,100}?em\s+(\d{1,2})\s+de\s+(\w+)\s+de\s+(\d{4})',
+            r'admitid\s*[ao][^.]{0,100}?em\s+(\d{1,2})\s+de\s+(\w+)\s+de\s+(\d{4})',
             r'contratad[ao][^.]{0,100}?aos\s+dias?\s+(\d{1,2})\s+de\s+(\w+)\s+de\s+(\d{4})',
             r'contratad[ao][^.]{0,100}?em\s+(\d{1,2})\s+de\s+(\w+)\s+de\s+(\d{4})',
             r'ingressou[^.]{0,100}?em\s+(\d{1,2})\s+de\s+(\w+)\s+de\s+(\d{4})',
@@ -373,8 +373,8 @@ def extract_employment(text, reclamada_name=''):
 
     occ_patterns = [
         # como "X" — exigir contexto de emprego: admitid/contratad/exerc/trabalh antes
-        (r'(?:admitid[ao]|contratad[ao]|exerc\w+|trabalh\w+)[^.]{0,80}?como\s*["\u201C\u201c]([^"\u201D\u201d]{3,60}?)["\u201D\u201d]', txt_n),
-        (r'admitid[ao][^.]{0,100}?fun[çc][aã]o\s+de\s+([^,;(\n]{3,60}?)(?=[,;(\n])', txt_n),
+        (r'(?:admitid\s*[ao]|contratad[ao]|exerc\w+|trabalh\w+)[^.]{0,80}?como\s*["\u201C\u201c]([^"\u201D\u201d]{3,60}?)["\u201D\u201d]', txt_n),
+        (r'admitid\s*[ao][^.]{0,100}?fun[çc][aã]o\s+de\s+([^,;(\n]{3,60}?)(?=[,;(\n])', txt_n),
         (r'contratad[ao][^.]{0,100}?fun[çc][aã]o\s+de\s+([^,;(\n]{3,60}?)(?=[,;(\n])', txt_n),
         (r'contratad[ao][^.]{0,50}?cargo\s+de\s+([^,;(\n]{3,60}?)(?=[,;(\n])', txt_n),
         (r'para\s+exercer\s+(?:a\s+)?fun[çc][aã]o\s+de\s+([^,;(\n]{3,60}?)(?=[,;(\n])', txt_n),

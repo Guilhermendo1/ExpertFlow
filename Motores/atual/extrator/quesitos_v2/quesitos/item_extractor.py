@@ -24,6 +24,29 @@ _ITEM_START = re.compile(
 # Linha que é APENAS um número (artefato OCR onde texto quebra)
 _NUMBER_ONLY = re.compile(r'^\s*(\d{1,3})\s*[\.\)\-–]\s*$')
 
+# Numeração romana minúscula (i, ii, iii, iv, v, vi, vii, viii, ix, x, xi, ..., xxxix)
+# Usado em processos com formatação alternativa (ex: petições de alguns escritórios).
+_ROMAN_ITEM_START = re.compile(
+    r'^\s*(x{0,3}(?:ix|iv|v?i{0,3}))\s*\)\s*'
+    r'(?=[A-Za-zÁÉÍÓÚÂÊÔÃÕÇáéíóúâêôãõç"\u201c\u201d\(])'
+    r'(.{5,})$',
+    re.IGNORECASE,
+)
+
+_ROMAN_MAP = {
+    'i': 1, 'ii': 2, 'iii': 3, 'iv': 4, 'v': 5, 'vi': 6, 'vii': 7, 'viii': 8,
+    'ix': 9, 'x': 10, 'xi': 11, 'xii': 12, 'xiii': 13, 'xiv': 14, 'xv': 15,
+    'xvi': 16, 'xvii': 17, 'xviii': 18, 'xix': 19, 'xx': 20,
+    'xxi': 21, 'xxii': 22, 'xxiii': 23, 'xxiv': 24, 'xxv': 25,
+    'xxvi': 26, 'xxvii': 27, 'xxviii': 28, 'xxix': 29, 'xxx': 30,
+}
+
+
+def _roman_to_int(s: str) -> int:
+    """Converte romano minúsculo (i..xxx) para inteiro. Retorna 0 se inválido."""
+    return _ROMAN_MAP.get(s.lower().strip(), 0)
+
+
 # Sub-item: a) b) etc
 _SUB_ITEM = re.compile(r'^\s*([a-zA-Z])\s*[\.\)]\s+(.+)$')
 
@@ -104,6 +127,52 @@ class NumberedItemExtractor(ItemExtractorStrategy):
         return items
 
 
+class RomanItemExtractor(ItemExtractorStrategy):
+    """Modo numeração romana: itens iniciam com i), ii), iii), etc.
+
+    Comum em petições com formatação mais elaborada (escritórios que usam
+    numeração romana para sub-tópicos legais). Converte o romano para
+    arábico preservando a ordem.
+    """
+
+    def extract(self, lines: list[str]) -> list[RawItem]:
+        items: list[RawItem] = []
+        started = False
+
+        for line in lines:
+            stripped = line.strip()
+            if not stripped:
+                continue
+
+            if is_end_marker(stripped):
+                break
+
+            m = _ROMAN_ITEM_START.match(line)
+            if m:
+                started = True
+                roman = m.group(1).lower()
+                num = _roman_to_int(roman)
+                if num > 0:
+                    items.append(RawItem(numero=str(num), texto=m.group(2).strip()))
+                continue
+
+            if not started:
+                continue
+
+            # Sub-item a), b)...
+            sub_m = _SUB_ITEM.match(line)
+            if sub_m and items:
+                items[-1].sub_items.append(stripped)
+                items[-1].texto += ' ' + stripped
+                continue
+
+            # Continuação simples da linha anterior
+            if items:
+                items[-1].texto += ' ' + stripped
+
+        return items
+
+
 class UnnumberedItemExtractor(ItemExtractorStrategy):
     """Modo sem numeração: cada parágrafo (separado por linha vazia) é um item."""
 
@@ -135,16 +204,38 @@ def _has_numbered_items(lines: list[str]) -> bool:
     return any(_ITEM_START.match(l) for l in lines)
 
 
+def _has_roman_items(lines: list[str]) -> bool:
+    """Look-ahead: existe alguma linha com _ROMAN_ITEM_START match?
+
+    Requer pelo menos 2 matches para evitar falso positivo em "v)" isolado.
+    """
+    count = 0
+    for l in lines:
+        if _ROMAN_ITEM_START.match(l):
+            count += 1
+            if count >= 2:
+                return True
+    return False
+
+
 def extract_items(body_text: str) -> list[RawItem]:
-    """Extrai items de um bloco de texto. Detecta modo e delega."""
+    """Extrai items de um bloco de texto. Detecta modo e delega.
+
+    Precedência: Numbered (1., 2., 3.) → Roman (i), ii), iii)) → Unnumbered (parágrafos).
+    Numerado arábico tem precedência porque pode coincidentalmente ter letras
+    (ex: "5. v) Queira..."); processos de escritórios formais costumam usar
+    romano puro sem mistura.
+    """
     if not body_text:
         return []
 
     lines = _clean_lines(body_text.splitlines())
-    extractor: ItemExtractorStrategy = (
-        NumberedItemExtractor() if _has_numbered_items(lines)
-        else UnnumberedItemExtractor()
-    )
+    if _has_numbered_items(lines):
+        extractor: ItemExtractorStrategy = NumberedItemExtractor()
+    elif _has_roman_items(lines):
+        extractor = RomanItemExtractor()
+    else:
+        extractor = UnnumberedItemExtractor()
     items = extractor.extract(lines)
 
     # Limpeza final: colapsa whitespace, filtra items curtos/ruído

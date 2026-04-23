@@ -134,6 +134,47 @@ def extract_vara_4_0(text: str) -> dict:
     return result
 
 
+def _extract_pedido_inline(text: str) -> tuple[str, set]:
+    """Extrai pedido pericial e agentes da petição inicial.
+
+    Usa 2 sinais complementares:
+      1. Frases "conformidade com pedido de (insalubridade|periculosidade)"
+      2. Headers de seção "DO ADICIONAL DE (INSALUBRIDADE|PERICULOSIDADE)"
+
+    Returns:
+        (pedido_str, agentes_set)
+        pedido_str: "Insalubridade", "Periculosidade", "Insalubridade e Periculosidade"
+        agentes_set: {'insalubridade'} | {'periculosidade'} | ambos
+    """
+    if not text:
+        return ('', set())
+
+    import re
+    agentes = set()
+
+    # Sinal 1: conformidade com pedido de X
+    for m in re.finditer(
+        r'conformidade\s+com\s+pedido\s+de\s+(insalubridade|periculosidade)',
+        text, re.IGNORECASE,
+    ):
+        agentes.add(m.group(1).lower())
+
+    # Sinal 2: headers de seção (mais confiável para petição bem estruturada)
+    for m in re.finditer(
+        r'DO\s+ADICIONAL\s+DE\s+(INSALUBRIDADE|PERICULOSIDADE)',
+        text, re.IGNORECASE,
+    ):
+        agentes.add(m.group(1).lower())
+
+    if agentes == {'insalubridade', 'periculosidade'}:
+        return ('Insalubridade e Periculosidade', agentes)
+    elif 'insalubridade' in agentes:
+        return ('Insalubridade', agentes)
+    elif 'periculosidade' in agentes:
+        return ('Periculosidade', agentes)
+    return ('', set())
+
+
 def merge_vara_4_0_into_result(result: dict, text: str) -> dict:
     """Aplica correções de vara 4.0 ao result dict, preenchendo apenas campos vazios.
 
@@ -159,6 +200,22 @@ def merge_vara_4_0_into_result(result: dict, text: str) -> dict:
 
     if not result.get('Data da Audiência de Instrução') and meta['data_audiencia']:
         result['Data da Audiência de Instrução'] = meta['data_audiencia']
+
+    # Pedido: ata de varas 4.0 costuma não ter "Pedido:" explícito — buscar
+    # na petição inicial (via "conformidade com pedido de X" + seções).
+    # APLICA sempre que o pedido atual for parcial (ex: só "Periculosidade" mas
+    # deveria ser "Insalubridade e Periculosidade").
+    pedido_inline, agentes_inline = _extract_pedido_inline(text)
+    pedido_atual = result.get('Pedido (Ata de Audiência)', '') or ''
+    if pedido_inline and (
+        not pedido_atual or
+        # Se detectamos mais agentes do que o atual contém, upgrade
+        len(agentes_inline) > sum(
+            1 for a in ('insalubridade', 'periculosidade')
+            if a in pedido_atual.lower()
+        )
+    ):
+        result['Pedido (Ata de Audiência)'] = pedido_inline
 
     # Endereço: se telepresencial e endereço vazio ou "lixo", usar Meet link
     endereco_atual = result.get('Endereço para Perícia', '') or ''
