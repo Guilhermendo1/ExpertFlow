@@ -154,6 +154,7 @@ def _get_campos_faltando(numero, cover, ata, emp, agents, cidade):
         'Data de Autuação':               cover['data_autuacao'],
         'Data de Admissão':               emp['data_admissao'],
         'Data de Demissão':               emp['data_demissao'],
+        'Contrato Vigente':               emp.get('contrato_vigente', False),
         'Insalubridade':                  agents['insalubridade'],
         'Cidade':                         cidade,
         'Data da Audiência de Instrução': ata['data_audiencia'],
@@ -693,19 +694,45 @@ def process_file(base_name, perito_name=''):
             pass  # datas malformadas — deixa passar, validate_result vai alertar
 
     # Contrato Vigente: se tem admissão mas não tem demissão, verificar
-    # se o texto indica contrato aberto/vigente
+    # se o texto indica contrato aberto/vigente.
+    # Fontes consultadas (em ordem):
+    #   1. CTPS Digital com "- Aberto" em full_text (fonte autoritativa)
+    #   2. Patterns textuais na petição/contestação
+    emp['contrato_vigente'] = False
     if emp['data_admissao'] and not emp['data_demissao']:
+        # 1. CTPS Digital: linha "DD/MM/YYYY - Aberto" indica contrato ativo
+        _ctps_aberto = bool(re.search(
+            r'\d{2}/\d{2}/\d{4}\s*-\s*[Aa]berto',
+            full_text, re.IGNORECASE
+        ))
+        # 2. Patterns textuais na petição (expandido)
         _vigente_patterns = [
-            r'\baberto\b', r'\bvigente\b', r'\batual\s+empregad',
-            r'\bainda\s+(?:trabalha|empregad)', r'\bem\s+atividade\b',
-            r'\bcontrato\s+(?:de\s+trabalho\s+)?(?:em\s+)?vigor',
+            r'contrato[^.]{0,50}(?:ainda\s+)?(?:em\s+)?(?:vigor|aberto|vigente|ativo)',
+            r'\bainda\s+(?:trabalha|empregad|em\s+atividade|laborand)',
+            r'vem\s+trabalhand',
+            r'continua\s+(?:trabalhand|empregad|labor)',
+            r'atualmente\s+(?:exerce|trabalha|empregad|labor)',
+            r'\batual\s+empregad',
+            r'\bem\s+atividade\b',
+            r'n[aã]o\s+foi\s+(?:demitid|dispensad)',
         ]
-        _is_vigente = any(
-            re.search(p, full_text[:50000], re.IGNORECASE)
+        # Busca em toda petição + contestação + primeiros 120k do full_text
+        _search_sources = [
+            peticao_text or '',
+            contest_text or '',
+            full_text[:120000],
+        ]
+        _is_vigente = _ctps_aberto or any(
+            re.search(p, src, re.IGNORECASE)
             for p in _vigente_patterns
+            for src in _search_sources if src
         )
         if _is_vigente:
             emp['contrato_vigente'] = True
+            if _ctps_aberto:
+                log.info('Contrato vigente (CTPS Digital aberta)')
+            else:
+                log.info('Contrato vigente (pattern textual)')
 
     # Pós-processamento endereço: fix OCR "S /n" → "S/n", trailing period
     if ata['endereco_pericia']:
@@ -911,6 +938,7 @@ def process_file(base_name, perito_name=''):
         'Data Autuação (-5 anos)':        cover['data_autuacao_menos5'],
         'Data de Admissão':               emp['data_admissao'],
         'Data de Demissão':               emp['data_demissao'],
+        'Contrato Vigente':               emp.get('contrato_vigente', False),
         'Insalubridade':                  agents['insalubridade'],
         'Periculosidade':                 agents['periculosidade'],
         'Cidade':                         cidade,

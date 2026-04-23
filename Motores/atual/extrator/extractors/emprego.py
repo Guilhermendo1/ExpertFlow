@@ -237,6 +237,14 @@ def extract_employment(text, reclamada_name=''):
             #     "Demissão: .. .......... .... 18/05/2024"
             # Tolera espaços, pontos e hífens entre "Demissão:" e a data.
             r'Demiss[ãa]o\s*:\s*[\s\.\-]+?(\d{2}[./]\d{2}[./]\d{4})',
+            # Registro oficial: "Data de rescisão: DD/MM/YYYY" (TRCT/holerite)
+            r'Data\s+de\s+rescis[ãa]o\s*:\s*(\d{2}[./]\d{2}[./]\d{4})',
+            # Petição: "rescisão contratual ocorreu em DD/MM/YYYY" ou "...em..."
+            r'rescis[ãa]o\s+contratual[^.]{0,100}?(?:em|ocorreu\s+em)\s+(\d{2}[./]\d{2}[./]\d{4})',
+            # Pedido de demissão: "pedido de demissão em DD/MM/YYYY"
+            r'pedido\s+de\s+demiss[ãa]o\s+em\s+(\d{2}[./]\d{2}[./]\d{4})',
+            # Registro contratual: "admissão: X, demissão: Y" (CTPS ou ficha de empregado)
+            r'admiss[ãa]o\s*:\s*\d{2}[./]\d{2}[./]\d{4}\s*[,;]?\s*demiss[ãa]o\s*:\s*(\d{2}[./]\d{2}[./]\d{4})',
             # Padrão para "desligamento...realizado em DD/MM/YYYY" (comum em txt -layout
             # onde "desligamento" e a data ficam separados por quebras de linha + espaços)
             r'desligamento[^.]{0,150}?(\d{2}[./]\d{2}[./]\d{4})',
@@ -306,6 +314,26 @@ def extract_employment(text, reclamada_name=''):
         )
         if m:
             r['data_demissao'] = normalize_date(m.group(1))
+
+    # ── Fallback: patterns de alta precisão no full_text ──────────────────────
+    # Processos grandes (>150k chars) podem ter contestação/fichas em páginas
+    # finais, fora do RANGE. Patterns abaixo são suficientemente específicos
+    # para rodar no text completo sem risco de falso positivo.
+    if not r['data_demissao']:
+        for pat in [
+            # Registro oficial: "Data de rescisão: DD/MM/YYYY"
+            r'Data\s+de\s+rescis[ãa]o\s*:\s*(\d{2}[./]\d{2}[./]\d{4})',
+            # Petição: "rescisão contratual ocorreu em DD/MM/YYYY"
+            r'rescis[ãa]o\s+contratual[^.]{0,80}?(?:em|ocorreu\s+em)\s+(\d{2}[./]\d{2}[./]\d{4})',
+            # Pedido de demissão: "pedido de demissão em DD/MM/YYYY"
+            r'pedido\s+de\s+demiss[ãa]o\s+em\s+(\d{2}[./]\d{2}[./]\d{4})',
+            # Registro contratual: "admissão: X, demissão: Y"
+            r'admiss[ãa]o\s*:\s*\d{2}[./]\d{2}[./]\d{4}\s*[,;]?\s*demiss[ãa]o\s*:\s*(\d{2}[./]\d{2}[./]\d{4})',
+        ]:
+            m = re.search(pat, text, re.IGNORECASE)
+            if m:
+                r['data_demissao'] = normalize_date(m.group(1))
+                break
 
     # ── Ocupação ───────────────────────────────────────────────────────────────
     BAD_FIRST = {'assim', 'sendo', 'para', 'pela', 'pelo', 'que', 'como', 'trabalho',

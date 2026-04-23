@@ -328,5 +328,39 @@ class TestDemissaoFormularioPontilhado(unittest.TestCase):
         self.assertEqual(r['data_demissao'], '18/05/2024')
 
 
+# ─── Fix 8 (Caminho A): Patterns adicionais de demissão ──────────────────────
+
+class TestDemissaoPatternsAvancados(unittest.TestCase):
+    """Patterns de alta precisão que rodam no text completo (full_text),
+    cobrindo processos grandes onde o evento de demissão está após char 150k."""
+
+    def test_data_rescisao_registro_oficial(self):
+        """TRCT/holerite: 'Data de rescisão: DD/MM/YYYY'"""
+        text = 'Contratação\nData de admissão: 22/02/2021\nData de rescisão: 17/01/2024\nCPF: 123'
+        from extrator.extractors.emprego import extract_employment
+        r = extract_employment(text)
+        self.assertEqual(r['data_demissao'], '17/01/2024')
+
+    def test_rescisao_contratual_ocorreu(self):
+        """Petição: 'rescisão contratual ocorreu em DD/MM/YYYY'"""
+        text = 'Conforme o TRCT, a rescisão contratual ocorreu em 09/04/2025. ' + 'x' * 300000
+        from extrator.extractors.emprego import extract_employment
+        r = extract_employment(text)
+        self.assertEqual(r['data_demissao'], '09/04/2025')
+
+    def test_pedido_de_demissao_em(self):
+        text = 'Permaneceu até o pedido de demissão em 17/01/2024.'
+        from extrator.extractors.emprego import extract_employment
+        r = extract_employment(text)
+        self.assertEqual(r['data_demissao'], '17/01/2024')
+
+    def test_admissao_e_demissao_inline(self):
+        """Ficha de funcionário: 'admissão: X, demissão: Y'"""
+        text = 'CTPS para constar, admissão: 14/09/2022, demissão: 10/01/2024, em virtude'
+        from extrator.extractors.emprego import extract_employment
+        r = extract_employment(text)
+        self.assertEqual(r['data_demissao'], '10/01/2024')
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)
