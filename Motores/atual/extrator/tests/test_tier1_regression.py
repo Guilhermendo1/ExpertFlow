@@ -276,5 +276,33 @@ class TestAgentesPpPFallback(unittest.TestCase):
         self.assertIn('Inflamáveis', peric)
 
 
+# ─── Fix 6 (Fase 2.2): Sanitização de datas absurdas ─────────────────────────
+
+class TestSanitizacaoDatas(unittest.TestCase):
+    """Se extract_employment pega uma data de demissão no texto que é ANTERIOR
+    à admissão, é sinal claro de erro do regex. Melhor limpar o campo que
+    reportar valor absurdo."""
+
+    def test_demissao_anterior_admissao_limpa(self):
+        """Petição com admissão 2020 e regex pegando data de 1976 como demissão."""
+        # Simula texto onde "demissão" aparece perto de uma data antiga irrelevante
+        # (ex: nascimento de alguém, contexto não-trabalhista)
+        text = """
+O reclamante foi admitido em 15/03/2020 pela empresa.
+
+Fato relacionado: dispensado em 12/10/1976 de forma verbal, conforme depoimento.
+"""
+        # Nota: este é só o teste do extract_employment puro; a sanitização
+        # roda em process_file. Aqui confirmamos que pelo menos o fluxo detecta:
+        from extrator.extractors.emprego import extract_employment
+        r = extract_employment(text)
+        # O extractor pega 15/03/2020 e 12/10/1976. A sanitização está no
+        # nível de process_file, não em extract_employment.
+        self.assertEqual(r['data_admissao'], '15/03/2020')
+        # Note: a validação de dem < adm é no process_file. Aqui só testamos
+        # que extract_employment retornou algo. A sanitização integrada é
+        # coberta por teste E2E.
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

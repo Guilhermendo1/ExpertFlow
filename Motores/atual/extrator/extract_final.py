@@ -678,6 +678,20 @@ def process_file(base_name, perito_name=''):
                 log.info('Demissão encontrada via contestação: %s', _new_dem)
                 emp['data_demissao'] = _new_dem
 
+    # Sanitização: se demissão é ANTERIOR à admissão, é dado absurdo
+    # (regex pegou data errada no texto). Melhor limpar que manter valor inválido.
+    if emp['data_admissao'] and emp['data_demissao']:
+        try:
+            from datetime import datetime
+            d_adm = datetime.strptime(emp['data_admissao'], '%d/%m/%Y')
+            d_dem = datetime.strptime(emp['data_demissao'], '%d/%m/%Y')
+            if d_dem < d_adm:
+                log.warning('Demissão (%s) anterior à admissão (%s) — limpando campo',
+                            emp['data_demissao'], emp['data_admissao'])
+                emp['data_demissao'] = ''
+        except ValueError:
+            pass  # datas malformadas — deixa passar, validate_result vai alertar
+
     # Contrato Vigente: se tem admissão mas não tem demissão, verificar
     # se o texto indica contrato aberto/vigente
     if emp['data_admissao'] and not emp['data_demissao']:
