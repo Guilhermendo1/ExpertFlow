@@ -325,12 +325,23 @@ FEMININE_SUFFIXES = {'ane', 'ene', 'ine', 'ele', 'ile'}
 # IMPORTAR EXTRATOR V2
 # ============================================================================
 
-# Pacote smartflow instalado: import direto
+# Pacote smartflow instalado: import direto.
+# Fallback para invocação direta (python3 laudo/gerar_pre_laudo_v7.py):
+# adiciona o diretório pai ao sys.path para resolver o import.
 try:
     from laudo.extract_checklist_v2 import extract_checklist
 except ImportError:
-    print(f"Erro: não foi possível importar laudo.extract_checklist_v2")
-    sys.exit(1)
+    try:
+        # Quando rodado como script direto, sys.path não inclui Motores/atual/.
+        # Adiciona dinamicamente para que "from laudo.*" funcione.
+        _parent = Path(__file__).resolve().parent.parent
+        if str(_parent) not in sys.path:
+            sys.path.insert(0, str(_parent))
+        from laudo.extract_checklist_v2 import extract_checklist
+    except ImportError as e:
+        print(f"Erro: não foi possível importar laudo.extract_checklist_v2: {e}")
+        print(f"Tente: cd Motores/atual && PYTHONPATH=. python3 laudo/gerar_pre_laudo_v7.py ...")
+        sys.exit(1)
 
 
 # ============================================================================
