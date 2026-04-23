@@ -14,11 +14,13 @@ build/
 venv/
 .venv/
 
-# Data files (large, not for git)
+# Data files (large or sensitive, not for git)
 Motores/atual/extrator/Dados/pdf/
 Motores/atual/extrator/Dados/txt/
 Motores/atual/extrator/Dados/json/results.json
 Motores/atual/extrator/Dados/quality/
+# Golden baselines contêm dados privados (nomes, CNPJs) — local only
+Motores/atual/extrator/Dados/golden/results_*.json
 
 # Checklist work files
 Motores/atual/checklist/work_checklist/
