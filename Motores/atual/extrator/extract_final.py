@@ -65,11 +65,8 @@ def _load_learned_patterns(numero):
     except Exception:
         return {}
 
-MONTHS_PT = {
-    'janeiro': 1, 'fevereiro': 2, 'março': 3, 'marco': 3,
-    'abril': 4, 'maio': 5, 'junho': 6, 'julho': 7, 'agosto': 8,
-    'setembro': 9, 'outubro': 10, 'novembro': 11, 'dezembro': 12
-}
+# MONTHS_PT foi consolidado em extrator/extractors/_helpers.py — re-exportado abaixo.
+from extrator.extractors._helpers import MONTHS_PT  # noqa: F401
 
 # Categorias internas de documentos
 TIPO_CAPA        = 'capa'
@@ -103,12 +100,8 @@ def _cat_tipo(texto_tipo):
 # ─────────────────────────────────────────────────────────────────────────────
 # LEITURA DE ARQUIVOS
 # ─────────────────────────────────────────────────────────────────────────────
-def read_txt(path):
-    try:
-        with open(path, 'r', encoding='utf-8', errors='replace') as f:
-            return f.read()
-    except Exception:
-        return ''
+# read_txt foi consolidado em extractors/_helpers.py — re-export abaixo.
+from extrator.extractors._helpers import read_txt  # noqa: F401
 
 def read_full(base_name):
     """
@@ -302,34 +295,11 @@ def split_by_documents(full_text, id_map, skip_ids=None):
             if pgs}
 
 # ─────────────────────────────────────────────────────────────────────────────
-# UTILITÁRIOS
+# UTILITÁRIOS (consolidados em extractors/_helpers.py — re-export abaixo)
 # ─────────────────────────────────────────────────────────────────────────────
-def fmt(dt):
-    return dt.strftime('%d/%m/%Y') if dt else ''
-
-def normalize_date(s):
-    return s.strip().replace('.', '/')
-
-def minus5(date_str):
-    try:
-        dt = datetime.strptime(date_str, '%d/%m/%Y')
-        return fmt(dt - relativedelta(years=5))
-    except Exception:
-        return ''
-
-def clean(s):
-    return re.sub(r'\s+', ' ', s or '').strip()
-
-def parse_dmy(day, month_str, year):
-    mon = MONTHS_PT.get(month_str.lower().rstrip('ç').rstrip('c'))
-    if not mon:
-        mon = MONTHS_PT.get(month_str.lower())
-    if mon:
-        try:
-            return fmt(datetime(int(year), mon, int(day)))
-        except Exception:
-            pass
-    return ''
+from extrator.extractors._helpers import (  # noqa: F401
+    fmt, normalize_date, minus5, clean, parse_dmy,
+)
 
 # ─────────────────────────────────────────────────────────────────────────────
 # CAPA DO PROCESSO
@@ -1416,6 +1386,74 @@ def _deduplicate_results(results):
     return list(by_numero.values())
 
 
+def _detect_duplicate_txts(txt_dir: str, names: list[str]) -> list[str]:
+    """Detecta TXTs com conteúdo idêntico e retorna lista filtrada (sem duplicatas).
+
+    Usa hash MD5 sobre primeiros + últimos 64KB do arquivo (rápido mas confiável
+    para processos que têm preâmbulo e cabeçalho distintos quando diferentes).
+
+    Estratégia de escolha quando há duplicata:
+      1. Preferir nome canônico (sem sufixo -N)
+      2. Se ambos têm sufixo, manter o menor índice
+      3. Se ambos sem sufixo, manter alfabeticamente primeiro
+
+    Args:
+        txt_dir: diretório dos TXTs
+        names: lista de nomes base (sem .txt)
+
+    Returns:
+        Lista de nomes sem duplicatas (conteúdo único).
+    """
+    import hashlib
+
+    hash_to_names: dict[str, list[str]] = {}
+    for name in names:
+        path = os.path.join(txt_dir, f'{name}.txt')
+        try:
+            with open(path, 'rb') as f:
+                head = f.read(65536)
+                f.seek(0, os.SEEK_END)
+                size = f.tell()
+                if size > 131072:
+                    f.seek(-65536, os.SEEK_END)
+                    tail = f.read()
+                else:
+                    tail = b''
+            h = hashlib.md5(head + tail + str(size).encode()).hexdigest()
+        except OSError as e:
+            log.warning('Falha ao hash %s: %s', name, e)
+            continue
+        hash_to_names.setdefault(h, []).append(name)
+
+    def _score(name: str) -> tuple:
+        """Menor score vence. Sem sufixo > com sufixo, sufixo menor > maior."""
+        m = re.search(r'-(\d+)$', name)
+        if m:
+            return (1, int(m.group(1)), name)
+        return (0, 0, name)
+
+    to_keep = set()
+    duplicates_found = []
+    for h, group in hash_to_names.items():
+        if len(group) == 1:
+            to_keep.add(group[0])
+        else:
+            chosen = min(group, key=_score)
+            to_keep.add(chosen)
+            discarded = [n for n in group if n != chosen]
+            duplicates_found.append((chosen, discarded))
+
+    if duplicates_found:
+        log.warning('⚠ Detectadas %d duplicata(s) de conteúdo em %s:',
+                    len(duplicates_found), txt_dir)
+        for chosen, discarded in duplicates_found:
+            log.warning('  Mantendo: %s', chosen)
+            for d in discarded:
+                log.warning('  Ignorando (conteúdo idêntico): %s', d)
+
+    return sorted(to_keep)
+
+
 def main():
     # ── Argumentos de linha de comando ────────────────────────────────────────
     force_all  = '--all'  in sys.argv
@@ -1441,6 +1479,9 @@ def main():
         return []
 
     all_names = sorted([f[:-4] for f in os.listdir(txt_dir) if f.endswith('.txt')])
+
+    # ── Detectar e ignorar TXTs duplicados (mesmo conteúdo, nome diferente) ───
+    all_names = _detect_duplicate_txts(txt_dir, all_names)
 
     # ── Carregar resultados existentes (incremental) ──────────────────────────
     existing: dict = {}
