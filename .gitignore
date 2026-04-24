@@ -16,11 +16,14 @@ venv/
 
 # Data files (large or sensitive, not for git)
 Motores/atual/extrator/Dados/pdf/
+Motores/atual/extrator/Dados/pdf_novos/
 Motores/atual/extrator/Dados/txt/
 Motores/atual/extrator/Dados/json/results.json
 Motores/atual/extrator/Dados/quality/
 # Golden baselines contêm dados privados (nomes, CNPJs) — local only
 Motores/atual/extrator/Dados/golden/results_*.json
+# Bench baseline: tempos dependem da máquina, não versionar
+Motores/atual/extrator/scripts/bench_baseline.json
 
 # Checklist work files
 Motores/atual/checklist/work_checklist/
