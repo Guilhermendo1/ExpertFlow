@@ -1071,8 +1071,32 @@ _PERITO_GLOBAL = ''  # Set by main() before Pool; used by _safe_process()
 _INCREMENTAL_GLOBAL = False  # Set by main(); used by _safe_process()
 
 def _safe_process(name):
-    """Wrapper de process_file com tratamento de erros para Pool.map()."""
+    """Wrapper de process_file com tratamento de erros para Pool.map().
+
+    Em caso de exception, retorna um dict com erro + traceback resumido em
+    vez de None — assim o resultado fica rastreável no JSON final e o
+    batch consegue reportar quais processos falharam ao invés de descartar
+    silenciosamente.
+    """
+    import traceback
     try:
+        # Early validation: TXT inacessível ou vazio é falha clara
+        txt_path = f'Dados/txt/{name}.txt'
+        if os.path.exists(txt_path):
+            try:
+                size = os.path.getsize(txt_path)
+            except OSError as e:
+                return {'Arquivo': name, '_erro': True,
+                        '_erro_tipo': 'OSError', '_erro_msg': str(e)}
+            if size == 0:
+                log.error('ERRO em %s: TXT vazio (0 bytes)', name)
+                return {'Arquivo': name, '_erro': True,
+                        '_erro_tipo': 'EmptyFile',
+                        '_erro_msg': 'TXT vazio (PDF não OCR-eável?)'}
+            if size < 500:
+                log.warning('TXT %s muito pequeno (%d bytes) — provável OCR falho',
+                            name, size)
+
         if _INCREMENTAL_GLOBAL:
             result = process_file_incremental(name, perito_name=_PERITO_GLOBAL)
             if result is None:
@@ -1081,8 +1105,18 @@ def _safe_process(name):
                 return result  # Processamento incremental
         return process_file(name, perito_name=_PERITO_GLOBAL)
     except Exception as e:
-        log.error('ERRO em %s: %s', name, e)
-        return None
+        # Captura traceback compacto (último frame relevante)
+        tb = traceback.format_exc()
+        # Pegar a última linha não-vazia do traceback (a exceção)
+        tb_summary = tb.strip().split('\n')[-1][:200]
+        log.error('ERRO em %s: %s | %s', name, type(e).__name__, e)
+        return {
+            'Arquivo': name,
+            '_erro': True,
+            '_erro_tipo': type(e).__name__,
+            '_erro_msg': str(e)[:500],
+            '_erro_traceback': tb_summary,
+        }
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -1188,8 +1222,23 @@ def main():
     log.info('%d processado(s) em %.1fs (%.2fs/arquivo)',
              len(new_results), elapsed, elapsed / max(len(new_results), 1))
 
+    # ── Relatório de falhas (processos com _erro=True) ───────────────────────
+    falhas = [r for r in new_results if r.get('_erro')]
+    if falhas:
+        log.error('=' * 60)
+        log.error('FALHAS DETECTADAS EM %d/%d PROCESSOS:',
+                  len(falhas), len(names_to_process))
+        for f in falhas:
+            log.error('  %s [%s]: %s',
+                      f.get('Arquivo', '?')[:55],
+                      f.get('_erro_tipo', '?'),
+                      f.get('_erro_msg', '?')[:120])
+        log.error('=' * 60)
+
     # ── Mesclar novos resultados com existentes ───────────────────────────────
-    existing.update({r['Arquivo']: r for r in new_results})
+    # Excluir falhas do results.json (manter histórico só para sucesso)
+    new_success = [r for r in new_results if not r.get('_erro')]
+    existing.update({r['Arquivo']: r for r in new_success})
     results = [existing[n] for n in all_names if n in existing]
 
     # ── Validação pós-extração ────────────────────────────────────────────────

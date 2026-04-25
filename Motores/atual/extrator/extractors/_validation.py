@@ -98,6 +98,10 @@ def validate_result(result: dict) -> list[str]:
       3. Cargo = nome do reclamante (OCR confundiu)
       4. Número do processo incompleto
       5. Data de autuação no futuro
+      6. Vara com OCR suspeito ('ej', 'd o', etc no meio)
+      7. Cargo genérico ou muito longo (>80 chars)
+      8. Pedido inclui agente mas campo de agentes vazio (incoerência)
+      9. Endereço para perícia muito curto (<15 chars)
 
     Side-effect: se há alertas, adiciona result['alertas_validacao'] = alertas.
 
@@ -143,6 +147,35 @@ def validate_result(result: dict) -> list[str]:
                 alertas.append(f'Data de autuação no futuro: {aut}')
         except ValueError:
             pass
+
+    # 6. Vara com OCR suspeito (palavras espúrias no meio do nome)
+    vara = result.get('Vara') or ''
+    if re.search(r'\b(ej|do d|d o)\b', vara, re.IGNORECASE):
+        alertas.append(f'Vara com OCR suspeito: {vara!r}')
+
+    # 7. Cargo muito longo ou genérico (provável extração errada)
+    cargo_raw = (result.get('Cargo') or '').strip()
+    if cargo_raw:
+        if len(cargo_raw) > 80:
+            alertas.append(f'Cargo muito longo ({len(cargo_raw)} chars): {cargo_raw[:50]!r}')
+        elif cargo_raw.lower() in {'reclamante', 'autora', 'autor', 'empregado', 'empregada'}:
+            alertas.append(f'Cargo genérico (não é função real): {cargo_raw!r}')
+
+    # 8. Incoerência pedido vs agentes
+    pedido = (result.get('Pedido (Ata de Audiência)') or '').lower()
+    insal = result.get('Insalubridade')
+    peric = result.get('Periculosidade')
+    insal_empty = not insal or (isinstance(insal, list) and not insal) or not str(insal).strip()
+    peric_empty = not peric or (isinstance(peric, list) and not peric) or not str(peric).strip()
+    if 'insalubridade' in pedido and insal_empty:
+        alertas.append('Pedido inclui Insalubridade mas agentes não foram detectados')
+    if 'periculosidade' in pedido and peric_empty:
+        alertas.append('Pedido inclui Periculosidade mas agentes não foram detectados')
+
+    # 9. Endereço de perícia muito curto (provavelmente incompleto)
+    endereco = (result.get('Endereço para Perícia') or '').strip()
+    if endereco and len(endereco) < 15:
+        alertas.append(f'Endereço para perícia muito curto: {endereco!r}')
 
     if alertas:
         result['alertas_validacao'] = alertas

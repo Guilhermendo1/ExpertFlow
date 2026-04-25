@@ -404,5 +404,46 @@ CNH Emissor      Dt.Op.FGTS         Dt. Demissao         Ven. Exper.
         self.assertEqual(r['data_demissao'], '22/04/2025')
 
 
+# ─── Fix 10 (B+D): Validação semântica expandida + error handling ───────────
+
+class TestValidacaoSemantica(unittest.TestCase):
+    """validate_result agora detecta 9 tipos de anomalia (era 5).
+    Garante que problemas reais que antes passavam silenciosos agora alertam."""
+
+    def test_vara_com_ocr_suspeito(self):
+        from extrator.extractors._validation import validate_result
+        result = {'Vara': '89ª Vara do ej Trabalho de São Paulo'}
+        alertas = validate_result(result)
+        self.assertTrue(any('OCR suspeito' in a for a in alertas), f'Alertas: {alertas}')
+
+    def test_cargo_muito_longo(self):
+        from extrator.extractors._validation import validate_result
+        result = {'Cargo': 'A' * 100}
+        alertas = validate_result(result)
+        self.assertTrue(any('muito longo' in a for a in alertas))
+
+    def test_cargo_generico(self):
+        from extrator.extractors._validation import validate_result
+        result = {'Cargo': 'Reclamante'}
+        alertas = validate_result(result)
+        self.assertTrue(any('genérico' in a for a in alertas))
+
+    def test_pedido_insalubridade_sem_agentes(self):
+        from extrator.extractors._validation import validate_result
+        result = {
+            'Pedido (Ata de Audiência)': 'Insalubridade e Periculosidade',
+            'Insalubridade': '',
+            'Periculosidade': 'Inflamáveis',
+        }
+        alertas = validate_result(result)
+        self.assertTrue(any('Pedido inclui Insalubridade' in a for a in alertas))
+
+    def test_endereco_muito_curto(self):
+        from extrator.extractors._validation import validate_result
+        result = {'Endereço para Perícia': 'Rua A'}
+        alertas = validate_result(result)
+        self.assertTrue(any('muito curto' in a for a in alertas))
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

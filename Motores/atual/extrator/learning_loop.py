@@ -689,6 +689,33 @@ def run_learning(trt_filter=None, dry_run=False):
         print("\n⏸ Dry-run: nenhuma alteração aplicada")
         return {"total_corrections": len(all_corrections), "by_trt": {k: len(v) for k, v in by_trt.items()}}
 
+    # Carregar PDF texts para gerar e validar patterns
+    print("\n📂 Carregando textos para geração de patterns...")
+    txt_dir = Path(__file__).resolve().parent / "Dados" / "txt"
+    pdf_texts = {}
+    if txt_dir.exists():
+        # Mapeia numero_processo -> texto. Tolerante a sufixos -1, -2.
+        for c in all_corrections:
+            num = c.get("numero_processo", "")
+            if not num or num in pdf_texts:
+                continue
+            # Tentar nome exato primeiro
+            for candidate in [
+                f"Processo_{num}.txt",
+                f"Processo_{num}-1.txt",
+                f"Processo_{num}-2.txt",
+            ]:
+                p = txt_dir / candidate
+                if p.exists():
+                    try:
+                        pdf_texts[num] = p.read_text(errors='ignore')
+                        break
+                    except OSError:
+                        pass
+        print(f"  {len(pdf_texts)} textos carregados (de {len(all_corrections)} correções)")
+    else:
+        print(f"  ⚠ Diretório {txt_dir} não existe — patterns não serão gerados")
+
     # Aplicar aprendizado por TRT
     print("\n📚 Aplicando aprendizado...")
     results = {}
@@ -696,7 +723,9 @@ def run_learning(trt_filter=None, dry_run=False):
         if trt_filter and trt_code != trt_filter:
             continue
         print(f"\n── {trt_code} ({len(trt_corrections)} correções) ──")
-        result = apply_corrections_to_profile(trt_corrections, trt_code)
+        result = apply_corrections_to_profile(
+            trt_corrections, trt_code, pdf_texts=pdf_texts
+        )
         results[trt_code] = result
 
     # Resumo
