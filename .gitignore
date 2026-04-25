@@ -25,6 +25,9 @@ Motores/atual/extrator/Dados/golden/results_*.json
 # Bench baseline: tempos dependem da máquina, não versionar
 Motores/atual/extrator/scripts/bench_baseline.json
 
+# Relatórios de EPI gerados (contêm dados privados)
+Motores/atual/extrator/Dados/relatorios_epi/
+
 # Checklist work files
 Motores/atual/checklist/work_checklist/
 
