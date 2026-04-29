@@ -204,6 +204,7 @@ def _upload_via_urllib(local_path, storage_path: str, bucket: str) -> bool:
         url, data=content, method='POST',
         headers={
             'Authorization': f'Bearer {key}',
+            'apikey': key,                 # Storage exige ambos os headers
             'Content-Type': mime,
             'x-upsert': 'true',
         },
