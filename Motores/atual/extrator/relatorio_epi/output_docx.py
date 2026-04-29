@@ -70,11 +70,8 @@ def _format_period(periodo_dict):
     return f"{ini} → {fim} ({dias} dias)"
 
 
-def _add_status_checkboxes(doc):
-    """Linha com checkboxes para o perito marcar."""
-    p = doc.add_paragraph()
-    p.add_run('STATUS: ').bold = True
-    p.add_run('☐ ATENDE   ☐ PARCIAL   ☐ NÃO ATENDE   ☐ INSUFICIENTE   ☑ VERIFICAR')
+# _add_status_checkboxes removido — perito assina o laudo principal,
+# status do agente fica embutido no texto da seção de cobertura.
 
 
 # ─── Geração de tabelas ──────────────────────────────────────────────────────
@@ -129,31 +126,30 @@ def _table_epi_matriz(doc, coberturas):
 
 
 def _section_cobertura_por_agente(doc, cob):
-    """Seção detalhada de 1 agente: cobertura, gaps, status (perito)."""
-    _add_heading(doc, f"Agente: {cob['agente']}", level=2)
-    _add_kv(doc, 'NR/Anexo', cob['nr'])
-    _add_kv(doc, 'Tipo', cob['tipo'].capitalize())
-    _add_kv(doc, 'Período exposto', _format_period(cob['periodo_exposto']))
-    _add_kv(doc, 'Cobertura', f"{cob['pct_cobertura']}% "
-            f"({cob['dias_cobertos']} dias cobertos / "
-            f"{cob['dias_descobertos']} dias descobertos)")
+    """Seção detalhada de 1 agente: cobertura, gaps, observações."""
+    _add_heading(doc, f"{cob['agente']} ({cob['nr']})", level=2)
+    _add_kv(doc, 'Cobertura', f"{cob['pct_cobertura']}% — "
+            f"{cob['dias_cobertos']} dias cobertos / "
+            f"{cob['dias_descobertos']} dias descobertos "
+            f"(de {cob['periodo_exposto']['dias']} dias expostos)")
 
     # EPIs requeridos
     if cob.get('epis_requeridos'):
-        _add_para(doc, 'EPIs requeridos:', bold=True)
+        _add_para(doc, 'EPIs requeridos pela NR:', bold=True)
         for epi in cob['epis_requeridos']:
             _add_para(doc,
                 f"  • {epi['tipo']} (validade prática conservadora: "
-                f"{epi.get('validade_default_dias', '?')} dias)")
+                f"{epi.get('validade_default_dias', '?')} dias)",
+                size=10)
 
     # Entregas relevantes
     if cob.get('entregas_relevantes'):
-        _add_para(doc, 'Entregas registradas para este agente:', bold=True)
+        _add_para(doc, 'Entregas registradas:', bold=True)
         for e in cob['entregas_relevantes']:
             txt = (f"  • {_format_date(e['data_entrega'])} — "
                    f"{e['descricao']} (CA {e['ca'] or '—'}) — "
-                   f"qtd {e['quantidade']} — "
-                   f"cobre até {_format_date(e['cobre_ate'])}")
+                   f"qtd {e['quantidade']} — cobre até "
+                   f"{_format_date(e['cobre_ate'])}")
             _add_para(doc, txt, size=10)
     else:
         _add_para(doc, 'Nenhuma entrega registrada para este agente.',
@@ -167,23 +163,12 @@ def _section_cobertura_por_agente(doc, cob):
                    f"({p['dias']} dias)")
             par = doc.add_paragraph(txt)
             par.runs[0].font.color.rgb = RGBColor(0xC0, 0x00, 0x00)
-    else:
-        _add_para(doc, 'Sem intervalos descobertos.', italic=True)
 
-    # Observações automáticas
+    # Observações automáticas (mantidas — informam o perito sobre EPIs faltantes)
     if cob.get('observacoes'):
         _add_para(doc, 'Observações automáticas:', bold=True)
         for obs in cob['observacoes']:
             _add_para(doc, f'  • {obs}', size=10)
-
-    # Campo aberto para o perito
-    _add_para(doc, '─' * 60, italic=True)
-    _add_status_checkboxes(doc)
-    _add_para(doc, 'Justificativa pericial:', bold=True)
-    doc.add_paragraph(' ' * 80)
-    doc.add_paragraph(' ' * 80)
-    doc.add_paragraph(' ' * 80)
-    _add_para(doc, '─' * 60, italic=True)
 
 
 # ─── Função principal ────────────────────────────────────────────────────────
@@ -210,7 +195,7 @@ def write_docx(relatorio: dict, output_path: Path) -> Path:
     proc = relatorio['processo']
     coberturas = relatorio.get('coberturas_por_agente', [])
 
-    # ── 1. Cabeçalho ─────────────────────────────────────────────
+    # ── Cabeçalho ────────────────────────────────────────────────
     title = doc.add_heading('RELATÓRIO PERICIAL DE EQUIPAMENTOS DE PROTEÇÃO INDIVIDUAL', 0)
     title.alignment = WD_ALIGN_PARAGRAPH.CENTER
 
@@ -223,127 +208,83 @@ def write_docx(relatorio: dict, output_path: Path) -> Path:
 
     doc.add_paragraph()
 
-    _add_heading(doc, '1. Identificação do Processo', level=1)
-    _add_kv(doc, 'Número do Processo', proc.get('numero'))
-    _add_kv(doc, 'Vara', proc.get('vara'))
-    _add_kv(doc, 'TRT', proc.get('trt'))
-    _add_kv(doc, 'Juiz', proc.get('juiz'))
-    _add_kv(doc, 'Reclamante', proc.get('reclamante'))
-    _add_kv(doc, 'Reclamada', proc.get('reclamada'))
-    _add_kv(doc, 'Cargo', proc.get('cargo'))
-    _add_kv(doc, 'Perito Responsável', proc.get('perito'))
-    _add_kv(doc, 'Admissão', _format_date(proc.get('admissao')))
-    if proc.get('contrato_vigente'):
-        _add_kv(doc, 'Demissão', 'Contrato VIGENTE')
-    else:
-        _add_kv(doc, 'Demissão', _format_date(proc.get('demissao')))
-    _add_kv(doc, 'Período exposto total', _format_period(relatorio['periodo_exposto']))
+    # ── 1. Identificação (tabela condensada — combina antiga 1+2) ────────
+    _add_heading(doc, '1. Identificação', level=1)
+    _table_identificacao(doc, proc, relatorio)
 
-    # ── 2. Agentes Declarados ────────────────────────────────────
+    # ── 2. EPIs Requeridos por Agente ────────────────────────────────────
     doc.add_paragraph()
-    _add_heading(doc, '2. Agentes Insalubres / Periculosos Declarados', level=1)
-    if proc.get('insalubridade'):
-        _add_kv(doc, 'Insalubridade (NR-15)', ' | '.join(proc['insalubridade']))
-    else:
-        _add_kv(doc, 'Insalubridade (NR-15)', 'Não declarada')
-    if proc.get('periculosidade'):
-        _add_kv(doc, 'Periculosidade (NR-16)', ' | '.join(proc['periculosidade']))
-    else:
-        _add_kv(doc, 'Periculosidade (NR-16)', 'Não declarada')
-    nao_corr = relatorio.get('agentes_nao_correlacionados', [])
-    if nao_corr:
-        _add_kv(doc, 'Agentes sem correlação na matriz',
-                ', '.join(nao_corr) + ' (exigem avaliação manual)')
-
-    # ── 3. EPIs Requeridos por Agente ────────────────────────────
-    doc.add_paragraph()
-    _add_heading(doc, '3. EPIs Requeridos por Agente (Matriz NR-15/16)', level=1)
+    _add_heading(doc, '2. EPIs Requeridos por Agente (Matriz NR-15/16)', level=1)
     _table_epi_matriz(doc, coberturas)
 
-    # ── 4. EPIs Entregues ─────────────────────────────────────────
+    # ── 3. EPIs Entregues (cronológico) ──────────────────────────────────
     doc.add_paragraph()
-    _add_heading(doc, '4. EPIs Entregues (Cronológico)', level=1)
+    _add_heading(doc, '3. EPIs Entregues', level=1)
     _add_para(doc,
               f'Total de entregas registradas: {len(relatorio["entregas"])}',
               bold=True)
     _table_entregas(doc, relatorio['entregas'])
 
-    # ── 5. Análise de Cobertura por Agente ────────────────────────
+    # ── 4. Análise de Cobertura por Agente ───────────────────────────────
     doc.add_paragraph()
-    _add_heading(doc, '5. Análise de Cobertura por Agente', level=1)
+    _add_heading(doc, '4. Análise de Cobertura por Agente', level=1)
     _add_para(doc,
               'Para cada agente declarado, comparação entre EPIs requeridos e '
               'entregas registradas, com análise temporal de períodos cobertos '
-              'vs descobertos. Sistema apresenta os fatos; perito classifica '
-              'tecnicamente.', italic=True)
+              'vs descobertos.', italic=True, size=10)
     if not coberturas:
         _add_para(doc, 'Sem agentes correlacionados na matriz.', italic=True)
     for cob in coberturas:
         doc.add_paragraph()
         _section_cobertura_por_agente(doc, cob)
 
-    # ── 6. Alertas Automáticos ───────────────────────────────────
-    doc.add_paragraph()
-    _add_heading(doc, '6. Alertas Automáticos', level=1)
-    alertas = relatorio.get('alertas', [])
-    if not alertas:
-        _add_para(doc, 'Nenhum alerta automático.', italic=True)
-    else:
-        for alerta in alertas:
-            par = doc.add_paragraph(f'⚠ {alerta}')
-            par.runs[0].font.color.rgb = RGBColor(0xC0, 0x60, 0x00)
-
-    # ── 7. Conclusão Pericial ────────────────────────────────────
-    doc.add_paragraph()
-    _add_heading(doc, '7. Conclusão Pericial', level=1)
-    _add_para(doc,
-              'Síntese da análise por agente. Status default = VERIFICAR. '
-              'Perito deve revisar cada agente e firmar conclusão técnica '
-              'considerando: jurisprudência da vara, condições reais de uso, '
-              'recomendações de fabricantes para os CAs específicos.',
-              italic=True)
-    doc.add_paragraph()
-    table = doc.add_table(rows=1, cols=3)
-    table.style = 'Light Grid Accent 1'
-    hdr = table.rows[0].cells
-    for i, h in enumerate(['Agente', 'Cobertura', 'Status (perito decide)']):
-        hdr[i].text = h
-        for run in hdr[i].paragraphs[0].runs:
-            run.bold = True
-    for cob in coberturas:
-        row = table.add_row().cells
-        row[0].text = f"{cob['agente']} ({cob['tipo']})"
-        row[1].text = f"{cob['pct_cobertura']}%"
-        row[2].text = cob.get('status_pericial', 'VERIFICAR')
-
-    doc.add_paragraph()
-    _add_para(doc, 'Conclusão final do perito:', bold=True)
-    doc.add_paragraph(' ' * 80)
-    doc.add_paragraph(' ' * 80)
-    doc.add_paragraph(' ' * 80)
-    doc.add_paragraph(' ' * 80)
-    doc.add_paragraph(' ' * 80)
-
-    # ── 8. Disclaimer ────────────────────────────────────────────
-    doc.add_paragraph()
-    _add_heading(doc, '8. Sobre este Relatório', level=1)
-    _add_para(doc,
-        'Este relatório é uma FERRAMENTA DE APOIO ao perito, gerada '
-        'automaticamente pelo sistema SmartFlow.',
-        italic=True, size=10)
-    _add_para(doc,
-        'Validades práticas de EPI são CONSERVADORAS, baseadas em NR-6, NR-15, '
-        'NR-16, Anvisa e recomendações de fabricantes. A validade real pode '
-        'variar conforme: CA específico, condições de uso, exposição e '
-        'higienização. Perito deve sempre verificar.',
-        italic=True, size=10)
-    _add_para(doc,
-        'Sistema NÃO determina se há gap pericialmente relevante. Apresenta '
-        'os fatos calculados (datas, períodos, intervalos sem cobertura) e '
-        'cabe ao perito CLASSIFICAR cada caso considerando jurisprudência da '
-        'vara e demais elementos do processo.',
-        italic=True, size=10)
-
     # Salvar
     doc.save(str(output_path))
     return output_path
+
+
+def _table_identificacao(doc, proc, relatorio):
+    """Tabela compacta com todos os dados de identificação do processo
+    (combina antigas seções 1 e 2)."""
+    table = doc.add_table(rows=0, cols=2)
+    table.style = 'Light Grid Accent 1'
+
+    def add_row(label, value):
+        row = table.add_row().cells
+        row[0].text = label
+        for run in row[0].paragraphs[0].runs:
+            run.bold = True
+        row[1].text = str(value or '—')
+
+    # Vara + TRT em uma linha
+    vara = proc.get('vara') or '—'
+    trt = proc.get('trt') or '—'
+    vara_trt = f"{vara} — {trt}" if trt and trt != '—' else vara
+
+    # Período + status do contrato
+    periodo_dict = relatorio.get('periodo_exposto', {})
+    periodo_str = _format_period(periodo_dict)
+    if proc.get('contrato_vigente'):
+        periodo_str += '  [CONTRATO VIGENTE]'
+
+    add_row('Processo', proc.get('numero'))
+    add_row('Vara / TRT', vara_trt)
+    add_row('Juiz', proc.get('juiz'))
+    add_row('Reclamante', proc.get('reclamante'))
+    add_row('Reclamada', proc.get('reclamada'))
+    add_row('Cargo', proc.get('cargo'))
+    if proc.get('perito'):
+        add_row('Perito', proc.get('perito'))
+    add_row('Período exposto', periodo_str)
+
+    # Agentes (insal + peric)
+    insal = ', '.join(proc.get('insalubridade') or []) or 'Não declarada'
+    peric = ', '.join(proc.get('periculosidade') or []) or 'Não declarada'
+    add_row('Insalubridade (NR-15)', insal)
+    add_row('Periculosidade (NR-16)', peric)
+
+    # Agentes sem matriz
+    nao_corr = relatorio.get('agentes_nao_correlacionados', [])
+    if nao_corr:
+        add_row('Sem matriz (avaliação manual)',
+                ', '.join(nao_corr))
