@@ -4,7 +4,10 @@ import unittest
 from datetime import date
 from unittest.mock import patch
 
-from rota.modelo import criar_rota, get_rota
+from rota.modelo import (
+    criar_rota, get_rota,
+    adicionar_parada, remover_parada, reordenar_paradas,
+)
 
 
 class TestCriarRota(unittest.TestCase):
@@ -48,6 +51,50 @@ class TestGetRota(unittest.TestCase):
     def test_get_rota_inexistente_retorna_none(self, mock_get):
         mock_get.return_value = []
         self.assertIsNone(get_rota("nao-existe"))
+
+
+class TestAdicionarParada(unittest.TestCase):
+
+    @patch("rota.modelo._post")
+    @patch("rota.modelo._get")
+    def test_adiciona_no_fim_quando_ordem_nao_especificada(self, mock_get, mock_post):
+        # Já existem 2 paradas (ordem 1 e 2)
+        mock_get.return_value = [{"ordem": 1}, {"ordem": 2}]
+        mock_post.return_value = [{"id": "parada-3-id"}]
+        parada_id = adicionar_parada(rota_id="rota-x", processo_id="proc-y")
+        self.assertEqual(parada_id, "parada-3-id")
+        payload = mock_post.call_args.args[1][0]
+        self.assertEqual(payload["ordem"], 3)
+
+    @patch("rota.modelo._post")
+    @patch("rota.modelo._get")
+    def test_primeira_parada_recebe_ordem_1(self, mock_get, mock_post):
+        mock_get.return_value = []  # rota vazia
+        mock_post.return_value = [{"id": "p1"}]
+        adicionar_parada(rota_id="r", processo_id="proc")
+        payload = mock_post.call_args.args[1][0]
+        self.assertEqual(payload["ordem"], 1)
+
+
+class TestRemoverParada(unittest.TestCase):
+
+    @patch("rota.modelo._delete")
+    def test_remove_por_id(self, mock_delete):
+        remover_parada("parada-x")
+        mock_delete.assert_called_once_with("rota_paradas?id=eq.parada-x")
+
+
+class TestReordenarParadas(unittest.TestCase):
+
+    @patch("rota.modelo._patch")
+    def test_aplica_ordem_segundo_lista(self, mock_patch):
+        reordenar_paradas("rota-x", ["parada-c", "parada-a", "parada-b"])
+        # Cada parada recebeu seu PATCH
+        self.assertEqual(mock_patch.call_count, 3)
+        # Primeira ordem aplicada à parada-c
+        call_0 = mock_patch.call_args_list[0]
+        self.assertIn("parada-c", call_0.args[0])
+        self.assertEqual(call_0.args[1], {"ordem": 1})
 
 
 if __name__ == "__main__":
