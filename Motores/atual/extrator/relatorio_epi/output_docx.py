@@ -244,15 +244,22 @@ def _add_table_matriz_epi(doc, coberturas):
     _set_table_borders(table)
 
 
-def _add_table_entregas(doc, entregas):
-    """Tabela cronológica das entregas (5 colunas)."""
+def _add_table_entregas(doc, entregas, enriched_cas=None):
+    """Tabela cronológica das entregas com dados enriquecidos do catálogo.
+
+    Quando enriched_cas tem dados para o CA, adiciona FABRICANTE e indica
+    se a VALIDADE legal do CA está vencida (vermelho).
+    """
     if not entregas:
         _add_subtitulo(doc, 'Nenhuma entrega de EPI registrada.')
         return
 
+    enriched_cas = enriched_cas or {}
     sorted_e = sorted(entregas, key=lambda x: str(x.get('data_entrega', '')))
-    table = doc.add_table(rows=1 + len(sorted_e), cols=5)
-    headers = ['DATA', 'DESCRIÇÃO', 'CA', 'QTD', 'ASSIN.']
+
+    # 6 colunas com fabricante e validade do CA (era 5)
+    table = doc.add_table(rows=1 + len(sorted_e), cols=6)
+    headers = ['DATA', 'DESCRIÇÃO', 'CA', 'FABRICANTE', 'VAL. CA', 'QTD']
     for ci, h in enumerate(headers):
         c = table.rows[0].cells[ci]
         _set_cell_shading(c, COLOR_SECTION_BG)
@@ -265,20 +272,40 @@ def _add_table_entregas(doc, entregas):
         bg = COLOR_ROW_ALT_BG if ri % 2 == 0 else COLOR_WHITE
         for c in row:
             _set_cell_shading(c, bg)
+
+        ca_raw = str(e.get('ca') or '').strip()
+        ca_clean = ca_raw.replace('CA', '').replace(' ', '')
+        info = enriched_cas.get(ca_clean) if ca_clean and ca_clean.isdigit() else None
+
         _set_cell_text(row[0], _format_date(e.get('data_entrega')),
                         size=SIZE_BODY,
                         align=WD_ALIGN_PARAGRAPH.CENTER)
         _set_cell_text(row[1], e.get('descricao') or '—', size=SIZE_BODY)
-        ca = str(e.get('ca') or '').strip()
-        _set_cell_text(row[2], ca if ca and ca != 'None' else '—',
+        _set_cell_text(row[2], ca_clean if ca_clean and ca_clean != 'None' else '—',
                         size=SIZE_BODY,
                         align=WD_ALIGN_PARAGRAPH.CENTER)
-        _set_cell_text(row[3], str(e.get('quantidade') or '—'),
-                        size=SIZE_BODY,
-                        align=WD_ALIGN_PARAGRAPH.CENTER)
-        assin = e.get('assinatura')
-        _set_cell_text(row[4],
-                        'Sim' if assin in (True, 'True', 'true') else 'Não',
+
+        # Fabricante (se enriquecido)
+        fabricante = (info or {}).get('fabricante') or '—'
+        _set_cell_text(row[3], fabricante[:30], size=SIZE_BODY)
+
+        # Validade do CA (com cor vermelha se vencido)
+        if info and info.get('validade'):
+            val_str = info['validade'].strftime('%d/%m/%Y') if hasattr(
+                info['validade'], 'strftime') else str(info['validade'])[:10]
+            if info.get('validade_status') == 'vencido':
+                val_str = f'⚠ {val_str}'
+                _set_cell_text(row[4], val_str, bold=True, size=SIZE_BODY,
+                                color=COLOR_GAP,
+                                align=WD_ALIGN_PARAGRAPH.CENTER)
+            else:
+                _set_cell_text(row[4], val_str, size=SIZE_BODY,
+                                align=WD_ALIGN_PARAGRAPH.CENTER)
+        else:
+            _set_cell_text(row[4], '—', size=SIZE_BODY,
+                            align=WD_ALIGN_PARAGRAPH.CENTER)
+
+        _set_cell_text(row[5], str(e.get('quantidade') or '—'),
                         size=SIZE_BODY,
                         align=WD_ALIGN_PARAGRAPH.CENTER)
 
@@ -451,9 +478,18 @@ def write_docx(relatorio: dict, output_path: Path) -> Path:
 
     # ── 3. EPIS ENTREGUES ───────────────────────────────────────────────
     _add_secao_header(doc, '3. EPIS ENTREGUES')
-    _add_subtitulo(doc,
-        f"Total de entregas registradas: {len(relatorio['entregas'])}")
-    _add_table_entregas(doc, relatorio['entregas'])
+    enriched_cas = relatorio.get('enriched_cas', {})
+    n_enriquecidos = sum(1 for v in enriched_cas.values()
+                         if v and v.get('enriquecido'))
+    sub = f"Total de entregas registradas: {len(relatorio['entregas'])}"
+    if enriched_cas:
+        sub += (f"  •  CAs com dados públicos: "
+                f"{n_enriquecidos}/{len(enriched_cas)}")
+    cas_vencidos = relatorio.get('cas_vencidos', [])
+    if cas_vencidos:
+        sub += f"  •  CAs VENCIDOS: {len(cas_vencidos)}"
+    _add_subtitulo(doc, sub)
+    _add_table_entregas(doc, relatorio['entregas'], enriched_cas=enriched_cas)
 
     doc.add_paragraph()
 

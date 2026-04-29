@@ -35,6 +35,7 @@ from .analise_temporal import (
     calcular_periodo_exposto,
     parse_date,
 )
+from .catalogo_consulta import consultar_cas_em_lote, listar_cas_incompletos
 from .correlacao_epi import (
     list_supported_agents,
     list_uncovered_agents,
@@ -140,11 +141,96 @@ def _normalizar_processo_data(processo: dict) -> dict:
     }
 
 
+def _enriquecer_cas_lazy(entregas: list, log_callback=None) -> dict:
+    """Gatilho automático demand-driven: enriquece CAs incompletos via crawler.
+
+    Para cada CA das entregas que está no catálogo SEM fabricante/validade
+    (ou nem está no catálogo), chama o crawler do consultaca.com.
+
+    NÃO bloqueia se o crawler falhar — apenas registra falha e continua
+    com dados existentes.
+
+    Args:
+        entregas: lista de dicts com 'ca'
+        log_callback: função opcional para reportar progresso
+
+    Returns:
+        dict {ca: {success: bool, dados: dict|None, erro: str|None}}
+    """
+    cas = [str(e.get('ca') or '').replace('CA', '').replace(' ', '').strip()
+            for e in entregas]
+    cas = [c for c in cas if c and c.isdigit()]
+
+    if not cas:
+        return {}
+
+    incompletos = listar_cas_incompletos(cas)
+    if not incompletos:
+        if log_callback:
+            log_callback(f"Todos os {len(cas)} CA(s) já enriquecidos no catálogo")
+        return {}
+
+    if log_callback:
+        log_callback(f"Enriquecendo {len(incompletos)} CA(s) via crawler...")
+
+    # Importação lazy do crawler (evita dependência circular se crawler falhar)
+    try:
+        from agente_pesquisa.crawler import crawl_ca
+        from urllib.parse import quote
+        from database.supabase_client import _get, _patch, _post
+    except ImportError as e:
+        if log_callback:
+            log_callback(f"Crawler indisponível ({e}); pulando enriquecimento")
+        return {}
+
+    resultados = {}
+    for ca in incompletos:
+        try:
+            data = crawl_ca(ca)
+            if not data or len(data) <= 2:
+                resultados[ca] = {'success': False, 'erro': 'sem_dados', 'dados': None}
+                continue
+
+            # Validar e normalizar dados
+            update = {'fonte': 'consultaca'}
+            if data.get('validade'):
+                try:
+                    d, m, y = data['validade'].split('/')
+                    update['validade'] = f'{y}-{m}-{d}'
+                except (ValueError, AttributeError):
+                    pass
+            # Filtrar lixo de fabricante/tipo (regex pega texto promocional)
+            for campo in ['fabricante', 'tipo']:
+                v = (data.get(campo) or '').strip()
+                if v and len(v) < 200 and not any(c in v for c in ['<', '>', '$']):
+                    update[campo] = v
+
+            # Atualizar (UPDATE se já existe; INSERT se novo)
+            existing = _get(f"epi_catalogo?ca=eq.{quote(ca)}&select=ca&limit=1")
+            if existing:
+                _patch(f"epi_catalogo?ca=eq.{quote(ca)}", update)
+            else:
+                update['ca'] = ca
+                update['descricao'] = data.get('descricao') or ''
+                _post('epi_catalogo', [update])
+
+            resultados[ca] = {'success': True, 'dados': update, 'erro': None}
+        except Exception as e:
+            resultados[ca] = {'success': False, 'erro': str(e)[:80], 'dados': None}
+
+    if log_callback:
+        ok = sum(1 for r in resultados.values() if r['success'])
+        log_callback(f"Enriquecimento: {ok}/{len(incompletos)} CA(s) atualizados")
+
+    return resultados
+
+
 def gerar(
     numero_processo: str,
     fonte: str = 'auto',
     output_dir: Optional[Path] = None,
     output_formats: list[str] = None,
+    enriquecer: bool = True,
 ) -> dict:
     """Gera o relatório pericial de EPI.
 
@@ -153,12 +239,16 @@ def gerar(
         fonte: 'supabase' | 'local' | 'auto' (tenta Supabase, fallback local)
         output_dir: diretório de saída (default: Dados/relatorios_epi/)
         output_formats: ['docx', 'json'] (default: ambos)
+        enriquecer: se True (default), dispara enriquecimento lazy de CAs
+                    incompletos via crawler do consultaca.com antes de gerar
+                    o relatório (Nível 2 — gatilho automático demand-driven).
 
     Returns:
         dict com:
-          - relatorio: dict completo (estrutura abaixo)
-          - docx_path: Path do .docx (se 'docx' em formats)
-          - json_path: Path do .json (se 'json' em formats)
+          - relatorio: dict completo
+          - docx_path: Path do .docx
+          - json_path: Path do .json
+          - enriquecimento: dict {ca: success|erro} se enriquecer=True
     """
     output_formats = output_formats or ['docx', 'json']
 
@@ -175,6 +265,23 @@ def gerar(
 
     proc = _normalizar_processo_data(data['processo'])
     entregas = data['entregas']
+
+    # 1b. Gatilho automático: enriquecer CAs incompletos via crawler
+    enriquecimento = {}
+    if enriquecer and entregas:
+        msgs = []
+        enriquecimento = _enriquecer_cas_lazy(
+            entregas,
+            log_callback=lambda m: msgs.append(m),
+        )
+        for m in msgs:
+            print(f'  → {m}')
+
+    # 1c. Buscar dados enriquecidos do catálogo (após enriquecimento)
+    cas_unicos = list({str(e.get('ca') or '').replace('CA', '').replace(' ', '').strip()
+                        for e in entregas if e.get('ca')})
+    cas_unicos = [c for c in cas_unicos if c and c.isdigit()]
+    enriched_cas = consultar_cas_em_lote(cas_unicos) if cas_unicos else {}
 
     # 2. Calcular período exposto
     periodo = calcular_periodo_exposto(
@@ -196,7 +303,19 @@ def gerar(
             else:
                 nao_correlacionados.append(ag)
 
-    # 4. Montar relatório consolidado
+    # 4. Detectar alertas de CA vencido
+    cas_vencidos = []
+    for ca, info in enriched_cas.items():
+        if info and info['validade_status'] == 'vencido':
+            dias_vencido = abs(info.get('dias_para_vencer') or 0)
+            cas_vencidos.append({
+                'ca': ca,
+                'descricao': info.get('descricao'),
+                'validade': info['validade'].isoformat() if info.get('validade') else None,
+                'dias_vencido': dias_vencido,
+            })
+
+    # 5. Montar relatório consolidado
     relatorio = {
         'meta': {
             'gerado_em': datetime.now().isoformat(),
@@ -209,11 +328,14 @@ def gerar(
             'dias': periodo.dias if periodo else 0,
         },
         'entregas': entregas,
+        'enriched_cas': {k: _serialize_ca_info(v) for k, v in enriched_cas.items() if v},
+        'cas_vencidos': cas_vencidos,
         'coberturas_por_agente': [_serialize_cobertura(c) for c in coberturas],
         'agentes_nao_correlacionados': nao_correlacionados,
         'agentes_suportados_pela_matriz': list_supported_agents(),
         'conclusao_por_agente': {c.agente: 'VERIFICAR' for c in coberturas},
-        'alertas': _coletar_alertas(entregas, coberturas, nao_correlacionados),
+        'alertas': _coletar_alertas(entregas, coberturas, nao_correlacionados,
+                                     cas_vencidos),
     }
 
     # 5. Output
@@ -224,7 +346,7 @@ def gerar(
     safe_name = proc['numero'].replace('.', '_').replace('/', '-')
     base = f'Relatorio_EPI_{safe_name}_{datetime.now().strftime("%Y%m%d_%H%M%S")}'
 
-    result = {'relatorio': relatorio}
+    result = {'relatorio': relatorio, 'enriquecimento': enriquecimento}
 
     if 'json' in output_formats:
         from .output_json import write_json
@@ -239,6 +361,16 @@ def gerar(
         result['docx_path'] = docx_path
 
     return result
+
+
+def _serialize_ca_info(info: dict) -> dict:
+    """Serializa dict do catalogo_consulta para JSON-friendly."""
+    if not info:
+        return {}
+    return {
+        **info,
+        'validade': info['validade'].isoformat() if info.get('validade') else None,
+    }
 
 
 def _serialize_cobertura(cob) -> dict:
@@ -280,7 +412,8 @@ def _serialize_cobertura(cob) -> dict:
     }
 
 
-def _coletar_alertas(entregas, coberturas, nao_correlacionados) -> list[str]:
+def _coletar_alertas(entregas, coberturas, nao_correlacionados,
+                      cas_vencidos=None) -> list[str]:
     """Alertas de qualidade gerais sobre o conjunto de dados."""
     alertas = []
 
@@ -311,6 +444,13 @@ def _coletar_alertas(entregas, coberturas, nao_correlacionados) -> list[str]:
                 f"apenas {cob.pct_cobertura}% do período exposto"
             )
 
+    # 5. CAs vencidos (validade legal expirou — EPI legalmente irregular)
+    for cv in (cas_vencidos or []):
+        alertas.append(
+            f"⚠ CA {cv['ca']} VENCIDO há {cv['dias_vencido']} dias "
+            f"(validade: {cv['validade']}) — EPI legalmente irregular"
+        )
+
     return alertas
 
 
@@ -326,6 +466,9 @@ def main() -> int:
     parser.add_argument('--fonte', choices=['supabase', 'local', 'auto'],
                         default='auto')
     parser.add_argument('--output-dir', help='Diretório de saída')
+    parser.add_argument('--no-enrich', action='store_true',
+                        help='Pula enriquecimento de CAs via crawler '
+                             '(útil para testes ou quando offline)')
     args = parser.parse_args()
 
     output_dir = Path(args.output_dir) if args.output_dir else None
@@ -337,6 +480,7 @@ def main() -> int:
             fonte=args.fonte,
             output_dir=output_dir,
             output_formats=formats,
+            enriquecer=not args.no_enrich,
         )
     except Exception as e:
         print(f'ERRO: {type(e).__name__}: {e}', file=sys.stderr)

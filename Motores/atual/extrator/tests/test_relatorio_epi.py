@@ -169,5 +169,29 @@ class TestCoberturaIntegrada(unittest.TestCase):
         self.assertIsNone(cob)
 
 
+# ─── Catálogo + enriquecimento ──────────────────────────────────────────────
+
+class TestCatalogoConsulta(unittest.TestCase):
+    """Lógica de consulta/parse do catálogo (sem hit em Supabase real)."""
+
+    def test_parse_iso_date(self):
+        from datetime import date
+        from extrator.relatorio_epi.catalogo_consulta import _parse_iso_date
+        self.assertEqual(_parse_iso_date('2025-08-18'), date(2025, 8, 18))
+        self.assertEqual(_parse_iso_date('18/08/2025'), date(2025, 8, 18))
+        self.assertIsNone(_parse_iso_date(''))
+        self.assertIsNone(_parse_iso_date(None))
+        self.assertIsNone(_parse_iso_date('None'))
+
+    def test_is_empty_helper(self):
+        from extrator.relatorio_epi.catalogo_consulta import _is_empty
+        self.assertTrue(_is_empty(None))
+        self.assertTrue(_is_empty(''))
+        self.assertTrue(_is_empty('None'))
+        self.assertTrue(_is_empty('null'))
+        self.assertFalse(_is_empty('Protetor Auricular'))
+        self.assertFalse(_is_empty('0'))
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)
