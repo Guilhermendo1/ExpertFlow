@@ -193,5 +193,59 @@ class TestCatalogoConsulta(unittest.TestCase):
         self.assertFalse(_is_empty('0'))
 
 
+# ─── Persistência Supabase (sem hit real) ──────────────────────────────────
+
+class TestPersistencia(unittest.TestCase):
+    """Garantir que save_relatorio é resiliente a falhas de Supabase."""
+
+    def test_save_relatorio_falha_gracefully_sem_supabase(self):
+        """Quando Supabase está fora ou tabela não existe, retorna None
+        sem propagar exception."""
+        from unittest.mock import patch
+        from extrator.relatorio_epi.supabase_persistence import save_relatorio
+
+        relatorio_minimo = {
+            'meta': {'versao_matriz': '1.0'},
+            'processo': {
+                'numero': '1234567-89.2024.5.02.0001',
+                'reclamante': 'Teste',
+                'cargo': 'Auxiliar',
+                'admissao': '2020-01-01',
+                'demissao': '',
+                'contrato_vigente': True,
+                'insalubridade': ['Ruído'],
+                'periculosidade': [],
+            },
+            'periodo_exposto': {'inicio': '2020-01-01', 'fim': '2026-04-29',
+                                 'dias': 2310},
+            'entregas': [],
+            'enriched_cas': {},
+            'cas_vencidos': [],
+            'coberturas_por_agente': [],
+            'agentes_nao_correlacionados': [],
+            'alertas': [],
+        }
+
+        # Simular Supabase falhando
+        def _fail_post(*a, **kw):
+            raise Exception('PGRST205: relatorios_epi does not exist')
+
+        with patch('database.supabase_client._post', side_effect=_fail_post):
+            result = save_relatorio(relatorio_minimo, duration_ms=1000)
+            self.assertIsNone(result)  # falhou gracefully
+
+    def test_list_relatorios_vazio_quando_supabase_falha(self):
+        """list_relatorios retorna [] quando consulta falha."""
+        from unittest.mock import patch
+        from extrator.relatorio_epi.supabase_persistence import list_relatorios
+
+        def _fail_get(*a, **kw):
+            raise Exception('connection refused')
+
+        with patch('database.supabase_client._get', side_effect=_fail_get):
+            result = list_relatorios(limit=10)
+            self.assertEqual(result, [])
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

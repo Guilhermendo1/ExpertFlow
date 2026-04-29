@@ -41,6 +41,7 @@ from .correlacao_epi import (
     list_uncovered_agents,
     parse_agentes_string,
 )
+from .supabase_persistence import save_relatorio
 
 
 def _query_supabase(numero_processo: str) -> dict:
@@ -231,6 +232,7 @@ def gerar(
     output_dir: Optional[Path] = None,
     output_formats: list[str] = None,
     enriquecer: bool = True,
+    persistir: bool = True,
 ) -> dict:
     """Gera o relatório pericial de EPI.
 
@@ -242,6 +244,9 @@ def gerar(
         enriquecer: se True (default), dispara enriquecimento lazy de CAs
                     incompletos via crawler do consultaca.com antes de gerar
                     o relatório (Nível 2 — gatilho automático demand-driven).
+        persistir: se True (default), grava registro em relatorios_epi
+                   (Supabase) e tenta upload dos arquivos para Storage.
+                   Falhas não interrompem geração local.
 
     Returns:
         dict com:
@@ -249,7 +254,10 @@ def gerar(
           - docx_path: Path do .docx
           - json_path: Path do .json
           - enriquecimento: dict {ca: success|erro} se enriquecer=True
+          - relatorio_id: UUID do registro em Supabase (se persistir=True)
     """
+    import time
+    _t_start = time.time()
     output_formats = output_formats or ['docx', 'json']
 
     # 1. Carregar dados
@@ -360,6 +368,24 @@ def gerar(
         write_docx(relatorio, docx_path)
         result['docx_path'] = docx_path
 
+    # 6. Persistir em Supabase (registro + upload Storage best-effort)
+    if persistir:
+        duration_ms = int((time.time() - _t_start) * 1000)
+        try:
+            relatorio_id = save_relatorio(
+                relatorio,
+                docx_path=result.get('docx_path'),
+                json_path=result.get('json_path'),
+                duration_ms=duration_ms,
+                cost_usd=0,  # zero hoje (regex+crawler grátis); LLM se houver
+                enriquecimento=enriquecimento,
+            )
+            if relatorio_id:
+                result['relatorio_id'] = relatorio_id
+                relatorio['meta']['relatorio_id'] = relatorio_id
+        except Exception as e:
+            print(f'  ⚠ Falha ao persistir em Supabase: {e}')
+
     return result
 
 
@@ -469,6 +495,9 @@ def main() -> int:
     parser.add_argument('--no-enrich', action='store_true',
                         help='Pula enriquecimento de CAs via crawler '
                              '(útil para testes ou quando offline)')
+    parser.add_argument('--no-persist', action='store_true',
+                        help='Pula persistência em Supabase (relatorios_epi). '
+                             'Útil para testes locais.')
     args = parser.parse_args()
 
     output_dir = Path(args.output_dir) if args.output_dir else None
@@ -481,6 +510,7 @@ def main() -> int:
             output_dir=output_dir,
             output_formats=formats,
             enriquecer=not args.no_enrich,
+            persistir=not args.no_persist,
         )
     except Exception as e:
         print(f'ERRO: {type(e).__name__}: {e}', file=sys.stderr)
@@ -491,6 +521,8 @@ def main() -> int:
         print(f"  DOCX: {result['docx_path']}")
     if 'json_path' in result:
         print(f"  JSON: {result['json_path']}")
+    if 'relatorio_id' in result:
+        print(f"  Supabase ID: {result['relatorio_id']}")
     print(f"  Agentes analisados: {len(result['relatorio']['coberturas_por_agente'])}")
     if result['relatorio']['agentes_nao_correlacionados']:
         print(f"  Não correlacionados: {result['relatorio']['agentes_nao_correlacionados']}")
