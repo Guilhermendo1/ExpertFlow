@@ -39,3 +39,45 @@ def agrupar_por_cidade(paradas: list[dict]) -> list[dict]:
         return (primeira_pos[cidade], paradas.index(p))
 
     return sorted(paradas, key=chave)
+
+
+def auto_empilhar_horarios(
+    paradas: list[dict],
+    hora_inicio: time,
+    duracao_min: int,
+    buffer_min: int,
+) -> list[dict]:
+    """Empilha horários sequencialmente em cada parada.
+
+    Para a parada N (zero-indexed):
+        hora_inicio_N = hora_inicio + N * (duracao_min + buffer_min)
+        hora_fim_N    = hora_inicio_N + duracao_min
+
+    Args:
+        paradas: lista de dicts (qualquer outro campo é preservado).
+        hora_inicio: time da primeira parada.
+        duracao_min: duração de cada parada em minutos (>= 1).
+        buffer_min: tempo de deslocamento/buffer entre paradas em minutos (>= 0).
+
+    Returns:
+        Nova lista com hora_inicio e hora_fim preenchidos. Não muta a entrada.
+    """
+    if not paradas:
+        return []
+    if duracao_min < 1:
+        raise ValueError("duracao_min deve ser >= 1")
+    if buffer_min < 0:
+        raise ValueError("buffer_min deve ser >= 0")
+
+    base = datetime.combine(datetime.today(), hora_inicio)
+    incremento_min = duracao_min + buffer_min
+
+    out: list[dict] = []
+    for i, p in enumerate(paradas):
+        novo = dict(p)  # cópia rasa
+        inicio_dt = base + timedelta(minutes=i * incremento_min)
+        fim_dt = inicio_dt + timedelta(minutes=duracao_min)
+        novo["hora_inicio"] = inicio_dt.time()
+        novo["hora_fim"] = fim_dt.time()
+        out.append(novo)
+    return out

@@ -47,6 +47,43 @@ class TestAgruparPorCidade(unittest.TestCase):
         # Cidade preenchida vem primeiro
         self.assertEqual(result[0]["id"], "2")
 
+from datetime import time
+from rota.ordenacao import auto_empilhar_horarios
+
+
+class TestAutoEmpilharHorarios(unittest.TestCase):
+
+    def test_3_paradas_1h_30min_buffer_a_partir_das_9h(self):
+        paradas = [{"id": "1"}, {"id": "2"}, {"id": "3"}]
+        result = auto_empilhar_horarios(
+            paradas, hora_inicio=time(9, 0), duracao_min=60, buffer_min=30
+        )
+        self.assertEqual(result[0]["hora_inicio"], time(9, 0))
+        self.assertEqual(result[0]["hora_fim"], time(10, 0))
+        self.assertEqual(result[1]["hora_inicio"], time(10, 30))
+        self.assertEqual(result[1]["hora_fim"], time(11, 30))
+        self.assertEqual(result[2]["hora_inicio"], time(12, 0))
+        self.assertEqual(result[2]["hora_fim"], time(13, 0))
+
+    def test_uma_parada_so(self):
+        result = auto_empilhar_horarios(
+            [{"id": "x"}], hora_inicio=time(8, 0), duracao_min=45, buffer_min=15
+        )
+        self.assertEqual(result[0]["hora_inicio"], time(8, 0))
+        self.assertEqual(result[0]["hora_fim"], time(8, 45))
+
+    def test_lista_vazia(self):
+        self.assertEqual(
+            auto_empilhar_horarios([], time(9, 0), 60, 30),
+            []
+        )
+
+    def test_nao_muta_entrada(self):
+        paradas = [{"id": "1"}]
+        original = [dict(p) for p in paradas]
+        auto_empilhar_horarios(paradas, time(9, 0), 60, 30)
+        self.assertEqual(paradas, original)
+
 
 if __name__ == "__main__":
     unittest.main()
