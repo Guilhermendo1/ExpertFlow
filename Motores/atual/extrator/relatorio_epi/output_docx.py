@@ -44,7 +44,7 @@ SIZE_TITLE = Pt(15)
 SIZE_SECTION = Pt(11)
 SIZE_HEADER = Pt(8)
 SIZE_BODY = Pt(8)
-SIZE_BODY_SMALL = Pt(7)
+SIZE_BODY_SMALL = Pt(8)  # unificado em 8pt — antes 7pt em listas/disclaimers
 
 
 # ─── Helpers de baixo nível (formatação direta no XML) ───────────────────────
