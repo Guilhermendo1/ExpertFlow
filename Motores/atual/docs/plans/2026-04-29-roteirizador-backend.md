@@ -973,6 +973,14 @@ class TestListarElegiveis(unittest.TestCase):
         self.assertIn("fase=eq.agendamento", url)
 
     @patch("rota.elegibilidade._get")
+    def test_filtra_perito_via_processo_peritos(self, mock_get):
+        mock_get.return_value = []
+        listar_elegiveis(perito_id="p-uuid-123")
+        url = mock_get.call_args.args[0]
+        self.assertIn("processo_peritos.perito_id=eq.p-uuid-123", url)
+        self.assertIn("processo_peritos!inner(perito_id)", url)
+
+    @patch("rota.elegibilidade._get")
     def test_filtra_por_cidade(self, mock_get):
         mock_get.return_value = []
         listar_elegiveis(perito_id="p1", cidade="São Paulo")
@@ -1050,14 +1058,18 @@ def listar_elegiveis(
     Returns:
         Lista de dicts com campos básicos do processo.
     """
+    # Vínculo perito↔processo é via tabela M2M `processo_peritos`.
+    # PostgREST permite embed inner join: o filtro processo_peritos.perito_id=eq.X
+    # combinado com `processo_peritos!inner(perito_id)` no select faz join e filtra.
     select = (
         "id,numero_processo,reclamante_nome,cidade,"
-        "endereco_pericia,vara,data_limite,fase"
+        "endereco_pericia,vara,tipo_pericia,data_limite,fase,"
+        "processo_peritos!inner(perito_id)"
     )
     parts = [
         f"select={select}",
         "fase=eq.agendamento",
-        f"perito_responsavel_id=eq.{perito_id}",
+        f"processo_peritos.perito_id=eq.{perito_id}",
         f"limit={limit}",
         "order=data_limite.asc.nullslast",
     ]
@@ -1073,14 +1085,13 @@ def listar_elegiveis(
         limite = (date.today() + timedelta(days=15)).isoformat()
         parts.append(f"data_limite=lte.{limite}")
     if tipo:
-        # Usa substring na coluna tipo_pericia (varia por schema; ajustar se necessário)
         parts.append(f"tipo_pericia=ilike.*{urllib.parse.quote(tipo)}*")
 
     url = "processos?" + "&".join(parts)
     return _get(url)
 ```
 
-> Nota: A coluna `perito_responsavel_id` em `processos` é a fonte canônica de "quem é o perito do processo". Se o nome real for diferente (ex: usado via vínculo em `processo_peritos`), ajustar o filtro nesta função sem mudar a interface pública.
+> Nota: O vínculo perito↔processo é via tabela M2M `processo_peritos(processo_id, perito_id)` — confirmado em [`Motores/atual/database/schema.sql:189-199`](../../database/schema.sql). Usamos PostgREST inner-embed para join+filter.
 
 - [ ] **Step 8.4: Rodar — deve passar**
 
@@ -1089,14 +1100,14 @@ cd "/Users/guilhermenunes/Documents/Projetos/ExpertFlow/SmartFlow - Claude Code/
 python3 -m pytest rota/tests/test_elegibilidade.py -v
 ```
 
-Expected: `4 passed`
+Expected: `5 passed`
 
 - [ ] **Step 8.5: Commit**
 
 ```bash
 cd "/Users/guilhermenunes/Documents/Projetos/ExpertFlow/SmartFlow - Claude Code"
 git add Motores/atual/rota/elegibilidade.py Motores/atual/rota/tests/test_elegibilidade.py
-git commit -m "feat(roteirizador): elegibilidade.listar_elegiveis com filtros"
+git commit -m "feat(roteirizador): elegibilidade.listar_elegiveis com filtros (M2M via processo_peritos)"
 ```
 
 ---
