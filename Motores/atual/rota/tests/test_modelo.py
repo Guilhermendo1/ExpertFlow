@@ -5,7 +5,7 @@ from datetime import date
 from unittest.mock import patch
 
 from rota.modelo import (
-    criar_rota, get_rota,
+    criar_rota, get_rota, listar_rotas, get_rota_detalhada,
     adicionar_parada, remover_parada, reordenar_paradas,
 )
 
@@ -95,6 +95,54 @@ class TestReordenarParadas(unittest.TestCase):
         call_0 = mock_patch.call_args_list[0]
         self.assertIn("parada-c", call_0.args[0])
         self.assertEqual(call_0.args[1], {"ordem": 1})
+
+
+class TestListarRotas(unittest.TestCase):
+
+    @patch("rota.modelo._get")
+    def test_lista_todas_do_perito(self, mock_get):
+        mock_get.return_value = [
+            {"id": "r1", "data": "2026-05-03", "status": "confirmada"},
+            {"id": "r2", "data": "2026-05-10", "status": "draft"},
+        ]
+        rotas = listar_rotas(perito_id="p1")
+        self.assertEqual(len(rotas), 2)
+
+    @patch("rota.modelo._get")
+    def test_filtra_por_status(self, mock_get):
+        mock_get.return_value = [{"id": "r1"}]
+        listar_rotas(perito_id="p1", status="draft")
+        called_url = mock_get.call_args.args[0]
+        self.assertIn("status=eq.draft", called_url)
+
+
+class TestGetRotaDetalhada(unittest.TestCase):
+
+    @patch("rota.modelo._get")
+    def test_compoe_rota_paradas_processos(self, mock_get):
+        # 1ª chamada: rota; 2ª: paradas com processos embutidos
+        mock_get.side_effect = [
+            [{"id": "r1", "data": "2026-05-03", "status": "draft"}],
+            [
+                {
+                    "id": "p1", "ordem": 1, "processo_id": "proc-a",
+                    "processos": {"numero_processo": "1234567-89", "cidade": "São Paulo"},
+                },
+                {
+                    "id": "p2", "ordem": 2, "processo_id": "proc-b",
+                    "processos": {"numero_processo": "9876543-21", "cidade": "Osasco"},
+                },
+            ],
+        ]
+        result = get_rota_detalhada("r1")
+        self.assertEqual(result["id"], "r1")
+        self.assertEqual(len(result["paradas"]), 2)
+        self.assertEqual(result["paradas"][0]["processo"]["cidade"], "São Paulo")
+
+    @patch("rota.modelo._get")
+    def test_rota_inexistente_retorna_none(self, mock_get):
+        mock_get.return_value = []
+        self.assertIsNone(get_rota_detalhada("nao-existe"))
 
 
 if __name__ == "__main__":

@@ -90,3 +90,32 @@ def reordenar_paradas(rota_id: str, paradas_ordenadas: list[str]) -> None:
     """
     for i, parada_id in enumerate(paradas_ordenadas, start=1):
         _patch(f"rota_paradas?id=eq.{parada_id}", {"ordem": i})
+
+
+def listar_rotas(perito_id: str, status: Optional[str] = None) -> list[dict]:
+    """Lista rotas do perito (mais recentes primeiro), opcionalmente filtrando por status."""
+    url = f"rotas?perito_id=eq.{perito_id}&select=*&order=data.desc"
+    if status:
+        url += f"&status=eq.{status}"
+    return _get(url)
+
+
+def get_rota_detalhada(rota_id: str) -> Optional[dict]:
+    """Retorna rota + paradas + processo de cada parada (join via PostgREST)."""
+    rotas = _get(f"rotas?id=eq.{rota_id}&select=*")
+    if not rotas:
+        return None
+    rota = rotas[0]
+
+    # PostgREST embed: paradas + processos relacionados
+    paradas = _get(
+        f"rota_paradas?rota_id=eq.{rota_id}"
+        f"&select=*,processos(numero_processo,cidade,endereco_pericia,reclamante_nome,data_limite,fase)"
+        f"&order=ordem.asc"
+    )
+    # Normaliza estrutura: 'processos' (embed) vira 'processo' (singular)
+    rota["paradas"] = [
+        {**p, "processo": p.pop("processos", None)}
+        for p in paradas
+    ]
+    return rota
