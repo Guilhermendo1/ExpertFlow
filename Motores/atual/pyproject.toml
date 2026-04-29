@@ -42,6 +42,7 @@ include = [
     "extrator*",
     "honorarios*",
     "laudo*",
+    "rota*",
 ]
 exclude = [
     "Dados*",
