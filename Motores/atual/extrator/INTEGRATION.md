@@ -1,10 +1,12 @@
 # SmartFlow Extrator — Guia de Integração
 
-**Versão:** 4.5 (auditoria de 2026-04-25)
-**Status:** Produção, 168 processos validados, 39 testes automatizados
+**Versão:** 4.6 (atualizada 2026-04-29)
+**Status:** Produção, 168 processos validados, 66 testes automatizados
 **Audiência:** Desenvolvedores integrando o extrator em outros sistemas, agentes AI auxiliando integração.
 
 > Este documento é auto-contido. Foi escrito para que outro agente (Claude/Gemini/etc.) consiga entender o sistema e auxiliar na integração sem precisar de contexto adicional.
+
+> ℹ️ **Existe um módulo complementar pago:** `relatorio_epi`. Para gerar relatório pericial de EPIs (DOCX + JSON com persistência Supabase + Storage), ver [`relatorio_epi/INTEGRATION.md`](./relatorio_epi/INTEGRATION.md).
 
 ---
 
@@ -913,6 +915,15 @@ Tudo gitignored. Contém dados privados (nomes, CNPJs, processos reais).
   - Golden anchors test
   - 9 alertas de validação
   - Auto-learning ativado (bug fix em `learning_loop`)
+- **v4.6 (2026-04-29)**: Módulo `relatorio_epi` (apartado, pago sob demanda)
+  - DOCX + JSON com 4 seções (estilo do checklist do perito)
+  - Matriz Agente → EPI baseada em NR-15/16 (6 agentes principais)
+  - Crawler demand-driven para enriquecer CAs (consultaca.com)
+  - Detecção automática de CAs vencidos (validade legal)
+  - Análise temporal de cobertura (períodos descobertos)
+  - Persistência completa: tabela `relatorios_epi` + Storage bucket
+  - 66 testes (39 extrator + 27 relatorio_epi)
+  - Documentação completa em `relatorio_epi/INTEGRATION.md`
 
 ## Para o agente AI auxiliar
 

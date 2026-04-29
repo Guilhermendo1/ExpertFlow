@@ -1,0 +1,476 @@
+{
+  "meta": {
+    "gerado_em": "2026-04-29T15:12:09.099765",
+    "versao_matriz": "1.0"
+  },
+  "processo": {
+    "numero": "0000000-00.2024.5.02.0000",
+    "reclamante": "<NOME_RECLAMANTE>",
+    "reclamada": "<EMPRESA RECLAMADA LTDA>",
+    "cargo": "Montador Industrial",
+    "perito": "<NOME_PERITO>",
+    "admissao": "2023-11-06",
+    "demissao": "2025-03-06",
+    "contrato_vigente": false,
+    "insalubridade": [
+      "Químico",
+      "Biológico",
+      "Óleos/Graxas"
+    ],
+    "periculosidade": [],
+    "vara": "AJUDE 4.0",
+    "trt": "TRT2",
+    "juiz": "<NOME_JUIZ>"
+  },
+  "periodo_exposto": {
+    "inicio": "2023-11-06",
+    "fim": "2025-03-06",
+    "dias": 486
+  },
+  "entregas": [
+    {
+      "id": "<ENTREGA_UUID>",
+      "numero_processo": "1001424-29.2025.5.02.0511",
+      "descricao": "Óculos de Segurança",
+      "ca": "20126",
+      "data_entrega": "2022-11-06",
+      "quantidade": 1,
+      "unidade": "Peça",
+      "assinatura": true,
+      "funcionario": "<FUNCIONARIO>",
+      "funcao": "Montador Industrial",
+      "secao": "Produção",
+      "created_at": "2025-01-01T00:00:00.000000+00:00",
+      "processo_id": "<PROCESSO_UUID>",
+      "epi_catalogo_id": null
+    },
+    {
+      "id": "<ENTREGA_UUID>",
+      "numero_processo": "1001424-29.2025.5.02.0511",
+      "descricao": "Luva Tricotada P.V.C.",
+      "ca": "16461",
+      "data_entrega": "2023-03-30",
+      "quantidade": 1,
+      "unidade": null,
+      "assinatura": true,
+      "funcionario": "<FUNCIONARIO>",
+      "funcao": "Montador Industrial",
+      "secao": "Produção",
+      "created_at": "2025-01-01T00:00:00.000000+00:00",
+      "processo_id": "<PROCESSO_UUID>",
+      "epi_catalogo_id": null
+    },
+    {
+      "id": "<ENTREGA_UUID>",
+      "numero_processo": "1001424-29.2025.5.02.0511",
+      "descricao": "Óculos Segurança",
+      "ca": "26126",
+      "data_entrega": "2023-10-13",
+      "quantidade": 1,
+      "unidade": "Peça",
+      "assinatura": true,
+      "funcionario": "<FUNCIONARIO>",
+      "funcao": "Montador Industrial",
+      "secao": "Produção",
+      "created_at": "2025-01-01T00:00:00.000000+00:00",
+      "processo_id": "<PROCESSO_UUID>",
+      "epi_catalogo_id": null
+    },
+    {
+      "id": "<ENTREGA_UUID>",
+      "numero_processo": "1001424-29.2025.5.02.0511",
+      "descricao": "Camiseta GG",
+      "ca": null,
+      "data_entrega": "2023-11-06",
+      "quantidade": 3,
+      "unidade": null,
+      "assinatura": true,
+      "funcionario": "<FUNCIONARIO>",
+      "funcao": "Montador Industrial",
+      "secao": "Produção",
+      "created_at": "2025-01-01T00:00:00.000000+00:00",
+      "processo_id": "<PROCESSO_UUID>",
+      "epi_catalogo_id": null
+    },
+    {
+      "id": "<ENTREGA_UUID>",
+      "numero_processo": "1001424-29.2025.5.02.0511",
+      "descricao": "Calçado de Segurança",
+      "ca": "41426",
+      "data_entrega": "2023-11-06",
+      "quantidade": 1,
+      "unidade": "Par",
+      "assinatura": true,
+      "funcionario": "<FUNCIONARIO>",
+      "funcao": "Montador Industrial",
+      "secao": "Produção",
+      "created_at": "2025-01-01T00:00:00.000000+00:00",
+      "processo_id": "<PROCESSO_UUID>",
+      "epi_catalogo_id": null
+    },
+    {
+      "id": "<ENTREGA_UUID>",
+      "numero_processo": "1001424-29.2025.5.02.0511",
+      "descricao": "Protetor Auricular",
+      "ca": "36817",
+      "data_entrega": "2023-11-06",
+      "quantidade": 1,
+      "unidade": "Par",
+      "assinatura": true,
+      "funcionario": "<FUNCIONARIO>",
+      "funcao": "Montador Industrial",
+      "secao": "Produção",
+      "created_at": "2025-01-01T00:00:00.000000+00:00",
+      "processo_id": "<PROCESSO_UUID>",
+      "epi_catalogo_id": null
+    },
+    {
+      "id": "<ENTREGA_UUID>",
+      "numero_processo": "1001424-29.2025.5.02.0511",
+      "descricao": "Calça",
+      "ca": null,
+      "data_entrega": "2023-11-06",
+      "quantidade": 3,
+      "unidade": null,
+      "assinatura": true,
+      "funcionario": "<FUNCIONARIO>",
+      "funcao": "Montador Industrial",
+      "secao": "Produção",
+      "created_at": "2025-01-01T00:00:00.000000+00:00",
+      "processo_id": "<PROCESSO_UUID>",
+      "epi_catalogo_id": null
+    },
+    {
+      "id": "<ENTREGA_UUID>",
+      "numero_processo": "1001424-29.2025.5.02.0511",
+      "descricao": "Avental Couro TUBO INOX",
+      "ca": null,
+      "data_entrega": "2024-03-31",
+      "quantidade": 1,
+      "unidade": null,
+      "assinatura": true,
+      "funcionario": "<FUNCIONARIO>",
+      "funcao": "Montador Industrial",
+      "secao": "Produção",
+      "created_at": "2025-01-01T00:00:00.000000+00:00",
+      "processo_id": "<PROCESSO_UUID>",
+      "epi_catalogo_id": null
+    },
+    {
+      "id": "<ENTREGA_UUID>",
+      "numero_processo": "1001424-29.2025.5.02.0511",
+      "descricao": "Conjunto NR-10",
+      "ca": "50462",
+      "data_entrega": "2025-04-03",
+      "quantidade": 2,
+      "unidade": "Conjunto",
+      "assinatura": true,
+      "funcionario": "<FUNCIONARIO>",
+      "funcao": "Montador Industrial",
+      "secao": "Produção",
+      "created_at": "2025-01-01T00:00:00.000000+00:00",
+      "processo_id": "<PROCESSO_UUID>",
+      "epi_catalogo_id": null
+    }
+  ],
+  "enriched_cas": {
+    "20126": {
+      "ca": "20126",
+      "descricao": "Óculos de Segurança",
+      "fabricante": null,
+      "tipo": null,
+      "validade": "2013-05-19",
+      "validade_status": "vencido",
+      "dias_para_vencer": -4728,
+      "enriquecido": true,
+      "fonte": "consultaca"
+    },
+    "16461": {
+      "ca": "16461",
+      "descricao": "Luva Tricotada P.V.C.",
+      "fabricante": null,
+      "tipo": null,
+      "validade": "2021-03-01",
+      "validade_status": "vencido",
+      "dias_para_vencer": -1885,
+      "enriquecido": true,
+      "fonte": "consultaca"
+    },
+    "26126": {
+      "ca": "26126",
+      "descricao": "Óculos Segurança",
+      "fabricante": null,
+      "tipo": null,
+      "validade": "2030-06-01",
+      "validade_status": "valido",
+      "dias_para_vencer": 1494,
+      "enriquecido": true,
+      "fonte": "consultaca"
+    },
+    "41426": {
+      "ca": "41426",
+      "descricao": "Calçado de Segurança",
+      "fabricante": null,
+      "tipo": null,
+      "validade": "2030-10-17",
+      "validade_status": "valido",
+      "dias_para_vencer": 1632,
+      "enriquecido": true,
+      "fonte": "consultaca"
+    },
+    "36817": {
+      "ca": "36817",
+      "descricao": "Protetor Auricular",
+      "fabricante": null,
+      "tipo": null,
+      "validade": "2025-08-18",
+      "validade_status": "vencido",
+      "dias_para_vencer": -254,
+      "enriquecido": true,
+      "fonte": "consultaca"
+    },
+    "50462": {
+      "ca": "50462",
+      "descricao": "Conjunto NR-10",
+      "fabricante": null,
+      "tipo": null,
+      "validade": "2026-10-08",
+      "validade_status": "valido",
+      "dias_para_vencer": 162,
+      "enriquecido": true,
+      "fonte": "consultaca"
+    }
+  },
+  "cas_vencidos": [
+    {
+      "ca": "20126",
+      "descricao": "Óculos de Segurança",
+      "validade": "2013-05-19",
+      "dias_vencido": 4728
+    },
+    {
+      "ca": "16461",
+      "descricao": "Luva Tricotada P.V.C.",
+      "validade": "2021-03-01",
+      "dias_vencido": 1885
+    },
+    {
+      "ca": "36817",
+      "descricao": "Protetor Auricular",
+      "validade": "2025-08-18",
+      "dias_vencido": 254
+    }
+  ],
+  "coberturas_por_agente": [
+    {
+      "agente": "Químico",
+      "nr": "NR-15 Anexo 11 e 13",
+      "tipo": "insalubridade",
+      "periodo_exposto": {
+        "inicio": "2023-11-06",
+        "fim": "2025-03-06",
+        "dias": 486
+      },
+      "epis_requeridos": [
+        {
+          "tipo": "Luva resistente a químicos",
+          "obrigatorio": true,
+          "descricao": "Luva nitrílica, PVC, neoprene ou similar conforme agente",
+          "validade_pratica_dias": {
+            "descartavel": 1,
+            "reutilizavel_nitrilica": 30,
+            "reutilizavel_pvc": 30,
+            "neoprene": 90
+          },
+          "validade_default_dias": 30,
+          "fonte_validade": "Recomendação fabricante (luva nitrílica reutilizável: trocar a cada 30 dias ou ao primeiro sinal de degradação)",
+          "palavras_chave_descricao": [
+            "luva nitr",
+            "luva pvc",
+            "luva neoprene",
+            "luva químic",
+            "luva latex"
+          ]
+        },
+        {
+          "tipo": "Máscara semifacial / respirador",
+          "obrigatorio": true,
+          "descricao": "Máscara semifacial com filtro químico (vapores orgânicos, ácidos, etc.)",
+          "validade_pratica_dias": {
+            "corpo_da_mascara": 365,
+            "filtro_quimico": 30
+          },
+          "validade_default_dias": 30,
+          "fonte_validade": "3M / MSA: filtros químicos devem ser trocados a cada 30 dias OU quando saturados (cheiro/dificuldade respiratória)",
+          "palavras_chave_descricao": [
+            "respirador",
+            "máscara semifacial",
+            "filtro químic",
+            "pff",
+            "n95"
+          ]
+        },
+        {
+          "tipo": "Óculos de proteção química",
+          "obrigatorio": true,
+          "descricao": "Óculos ampla visão para proteção contra respingos",
+          "validade_pratica_dias": {
+            "padrao": 365
+          },
+          "validade_default_dias": 365,
+          "fonte_validade": "Recomendação MSA (óculos: 12 meses ou quando danificado)",
+          "palavras_chave_descricao": [
+            "óculos",
+            "ampla visão",
+            "goggle"
+          ]
+        }
+      ],
+      "entregas_relevantes": [
+        {
+          "data_entrega": "2022-11-06",
+          "descricao": "Óculos de Segurança",
+          "ca": "20126",
+          "quantidade": 1,
+          "validade_dias": 365,
+          "cobre_ate": "2023-11-06"
+        },
+        {
+          "data_entrega": "2023-10-13",
+          "descricao": "Óculos Segurança",
+          "ca": "26126",
+          "quantidade": 1,
+          "validade_dias": 365,
+          "cobre_ate": "2024-10-12"
+        }
+      ],
+      "intervalos_descobertos": [
+        {
+          "inicio": "2023-11-06",
+          "fim": "2025-03-06",
+          "dias": 486
+        }
+      ],
+      "dias_cobertos": 0,
+      "dias_descobertos": 486,
+      "pct_cobertura": 0.0,
+      "observacoes": [
+        "Sem registro de entrega de 'Luva resistente a químicos' (requerido pela NR-15 Anexo 11 e 13)",
+        "Sem registro de entrega de 'Máscara semifacial / respirador' (requerido pela NR-15 Anexo 11 e 13)",
+        "'Óculos de proteção química' tem 144 dias sem registro válido (validade prática: 365 dias)"
+      ],
+      "status_pericial": "VERIFICAR"
+    },
+    {
+      "agente": "Biológico",
+      "nr": "NR-15 Anexo 14 + NR-32",
+      "tipo": "insalubridade",
+      "periodo_exposto": {
+        "inicio": "2023-11-06",
+        "fim": "2025-03-06",
+        "dias": 486
+      },
+      "epis_requeridos": [
+        {
+          "tipo": "Luva de procedimento",
+          "obrigatorio": true,
+          "descricao": "Luva látex ou nitrílica descartável",
+          "validade_pratica_dias": {
+            "descartavel": 1
+          },
+          "validade_default_dias": 1,
+          "fonte_validade": "Anvisa / NR-32 (descartável após cada uso)",
+          "palavras_chave_descricao": [
+            "luva latex",
+            "luva procedimento",
+            "luva descart",
+            "luva nitr"
+          ]
+        },
+        {
+          "tipo": "Máscara cirúrgica ou N95",
+          "obrigatorio": true,
+          "descricao": "Máscara cirúrgica para gotículas / N95 (PFF2) para aerossóis",
+          "validade_pratica_dias": {
+            "cirurgica": 1,
+            "n95": 1
+          },
+          "validade_default_dias": 1,
+          "fonte_validade": "Anvisa: máscara cirúrgica: trocar a cada 4h ou quando úmida; N95: descartar após uso prolongado",
+          "palavras_chave_descricao": [
+            "máscara cir",
+            "n95",
+            "pff2",
+            "máscara descart"
+          ]
+        },
+        {
+          "tipo": "Avental impermeável",
+          "obrigatorio": true,
+          "descricao": "Avental para barreira contra fluidos corpóreos / contaminantes",
+          "validade_pratica_dias": {
+            "descartavel": 1,
+            "reutilizavel": 180
+          },
+          "validade_default_dias": 180,
+          "fonte_validade": "Recomendação NR-32 (descartável: uso único; reutilizável: 6 meses com higienização)",
+          "palavras_chave_descricao": [
+            "avental",
+            "capote",
+            "bata"
+          ]
+        }
+      ],
+      "entregas_relevantes": [
+        {
+          "data_entrega": "2024-03-31",
+          "descricao": "Avental Couro TUBO INOX",
+          "ca": "",
+          "quantidade": 1,
+          "validade_dias": 180,
+          "cobre_ate": "2024-09-27"
+        }
+      ],
+      "intervalos_descobertos": [
+        {
+          "inicio": "2023-11-06",
+          "fim": "2025-03-06",
+          "dias": 486
+        }
+      ],
+      "dias_cobertos": 0,
+      "dias_descobertos": 486,
+      "pct_cobertura": 0.0,
+      "observacoes": [
+        "Sem registro de entrega de 'Luva de procedimento' (requerido pela NR-15 Anexo 14 + NR-32)",
+        "Sem registro de entrega de 'Máscara cirúrgica ou N95' (requerido pela NR-15 Anexo 14 + NR-32)",
+        "'Avental impermeável' tem 304 dias sem registro válido (validade prática: 180 dias)"
+      ],
+      "status_pericial": "VERIFICAR"
+    }
+  ],
+  "agentes_nao_correlacionados": [
+    "Óleos/Graxas"
+  ],
+  "agentes_suportados_pela_matriz": [
+    "ruido",
+    "calor",
+    "quimico",
+    "biologico",
+    "inflamaveis",
+    "energia_eletrica"
+  ],
+  "conclusao_por_agente": {
+    "Químico": "VERIFICAR",
+    "Biológico": "VERIFICAR"
+  },
+  "alertas": [
+    "3 entrega(s) sem número de CA: Calça, Avental Couro TUBO INOX, Camiseta GG",
+    "Agentes sem correlação na matriz (avaliação manual): Óleos/Graxas",
+    "Cobertura crítica para 'Químico': apenas 0.0% do período exposto",
+    "Cobertura crítica para 'Biológico': apenas 0.0% do período exposto",
+    "⚠ CA 20126 VENCIDO há 4728 dias (validade: 2013-05-19) — EPI legalmente irregular",
+    "⚠ CA 16461 VENCIDO há 1885 dias (validade: 2021-03-01) — EPI legalmente irregular",
+    "⚠ CA 36817 VENCIDO há 254 dias (validade: 2025-08-18) — EPI legalmente irregular"
+  ]
+}
