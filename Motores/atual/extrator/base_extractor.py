@@ -25,14 +25,8 @@ Usage:
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
-import os
-import sys
 
-# Ensure the extrator package directory is on sys.path so that
-# `import extract_final` works regardless of the caller's cwd.
-_THIS_DIR = os.path.dirname(os.path.abspath(__file__))
-if _THIS_DIR not in sys.path:
-    sys.path.insert(0, _THIS_DIR)
+# Pacote `smartflow` instalado em editable mode (pip install -e .)
 
 
 # ---------------------------------------------------------------------------

@@ -1,0 +1,214 @@
+{
+  "_meta": {
+    "versao": "1.0",
+    "data_criacao": "2026-04-25",
+    "fontes": [
+      "NR-6 (Equipamento de Proteção Individual)",
+      "NR-15 (Atividades e Operações Insalubres)",
+      "NR-16 (Atividades e Operações Perigosas)",
+      "NR-32 (Segurança em Serviços de Saúde)",
+      "Anvisa — RDC para máscaras",
+      "Recomendações de fabricantes: 3M, MSA, Honeywell"
+    ],
+    "observacao": "Validades em DIAS são CONSERVADORAS. Perito deve verificar contra: (1) recomendação do fabricante para o CA específico, (2) condições reais de uso, (3) jurisprudência da vara. Status default = VERIFICAR.",
+    "expansao": "Agentes adicionais (Frio, Umidade, Vibrações, Radiação, Solda, Óleos/Graxas, Poeira) podem ser adicionados conforme demanda."
+  },
+
+  "ruido": {
+    "agente": "Ruído",
+    "tipo": "insalubridade",
+    "nr": "NR-15 Anexo 1",
+    "limite_tolerancia": "85 dB(A) para 8h",
+    "epis_requeridos": [
+      {
+        "tipo": "Protetor Auricular",
+        "obrigatorio": true,
+        "descricao": "Plug (descartável ou reutilizável) ou concha (abafador)",
+        "validade_pratica_dias": {
+          "descartavel_espuma": 1,
+          "reutilizavel_silicone": 180,
+          "concha_abafador": 730
+        },
+        "validade_default_dias": 180,
+        "fonte_validade": "NR-6 + recomendação 3M (descartável: trocar a cada jornada; reutilizável: 6 meses com higienização)",
+        "palavras_chave_descricao": ["protetor auricular", "plug", "abafador", "concha", "earplug", "earmuff"]
+      }
+    ]
+  },
+
+  "calor": {
+    "agente": "Calor",
+    "tipo": "insalubridade",
+    "nr": "NR-15 Anexo 3",
+    "limite_tolerancia": "IBUTG conforme atividade",
+    "epis_requeridos": [
+      {
+        "tipo": "Vestuário ventilado / hidratação",
+        "obrigatorio": true,
+        "descricao": "Vestuário leve, ventilado, com pausa térmica e hidratação adequada",
+        "validade_pratica_dias": {
+          "vestuario": 365,
+          "hidratacao": null
+        },
+        "validade_default_dias": 365,
+        "fonte_validade": "Recomendação geral (vestuário — uso contínuo); hidratação não tem CA",
+        "palavras_chave_descricao": ["vestuário", "uniforme ventilado", "camisa térmica", "manga longa"],
+        "observacao_pericial": "Calor exige principalmente CONTROLE DE ENGENHARIA (ventilação, isolamento térmico) e ORGANIZACIONAL (pausas). EPI sozinho raramente neutraliza."
+      }
+    ]
+  },
+
+  "quimico": {
+    "agente": "Químico",
+    "tipo": "insalubridade",
+    "nr": "NR-15 Anexo 11 e 13",
+    "limite_tolerancia": "Por agente específico (ver tabelas NR-15)",
+    "epis_requeridos": [
+      {
+        "tipo": "Luva resistente a químicos",
+        "obrigatorio": true,
+        "descricao": "Luva nitrílica, PVC, neoprene ou similar conforme agente",
+        "validade_pratica_dias": {
+          "descartavel": 1,
+          "reutilizavel_nitrilica": 30,
+          "reutilizavel_pvc": 30,
+          "neoprene": 90
+        },
+        "validade_default_dias": 30,
+        "fonte_validade": "Recomendação fabricante (luva nitrílica reutilizável: trocar a cada 30 dias ou ao primeiro sinal de degradação)",
+        "palavras_chave_descricao": ["luva nitr", "luva pvc", "luva neoprene", "luva químic", "luva latex"]
+      },
+      {
+        "tipo": "Máscara semifacial / respirador",
+        "obrigatorio": true,
+        "descricao": "Máscara semifacial com filtro químico (vapores orgânicos, ácidos, etc.)",
+        "validade_pratica_dias": {
+          "corpo_da_mascara": 365,
+          "filtro_quimico": 30
+        },
+        "validade_default_dias": 30,
+        "fonte_validade": "3M / MSA: filtros químicos devem ser trocados a cada 30 dias OU quando saturados (cheiro/dificuldade respiratória)",
+        "palavras_chave_descricao": ["respirador", "máscara semifacial", "filtro químic", "pff", "n95"]
+      },
+      {
+        "tipo": "Óculos de proteção química",
+        "obrigatorio": true,
+        "descricao": "Óculos ampla visão para proteção contra respingos",
+        "validade_pratica_dias": {"padrao": 365},
+        "validade_default_dias": 365,
+        "fonte_validade": "Recomendação MSA (óculos: 12 meses ou quando danificado)",
+        "palavras_chave_descricao": ["óculos", "ampla visão", "goggle"]
+      }
+    ]
+  },
+
+  "biologico": {
+    "agente": "Biológico",
+    "tipo": "insalubridade",
+    "nr": "NR-15 Anexo 14 + NR-32",
+    "limite_tolerancia": "Avaliação qualitativa (presença de risco)",
+    "epis_requeridos": [
+      {
+        "tipo": "Luva de procedimento",
+        "obrigatorio": true,
+        "descricao": "Luva látex ou nitrílica descartável",
+        "validade_pratica_dias": {"descartavel": 1},
+        "validade_default_dias": 1,
+        "fonte_validade": "Anvisa / NR-32 (descartável após cada uso)",
+        "palavras_chave_descricao": ["luva latex", "luva procedimento", "luva descart", "luva nitr"]
+      },
+      {
+        "tipo": "Máscara cirúrgica ou N95",
+        "obrigatorio": true,
+        "descricao": "Máscara cirúrgica para gotículas / N95 (PFF2) para aerossóis",
+        "validade_pratica_dias": {"cirurgica": 1, "n95": 1},
+        "validade_default_dias": 1,
+        "fonte_validade": "Anvisa: máscara cirúrgica: trocar a cada 4h ou quando úmida; N95: descartar após uso prolongado",
+        "palavras_chave_descricao": ["máscara cir", "n95", "pff2", "máscara descart"]
+      },
+      {
+        "tipo": "Avental impermeável",
+        "obrigatorio": true,
+        "descricao": "Avental para barreira contra fluidos corpóreos / contaminantes",
+        "validade_pratica_dias": {"descartavel": 1, "reutilizavel": 180},
+        "validade_default_dias": 180,
+        "fonte_validade": "Recomendação NR-32 (descartável: uso único; reutilizável: 6 meses com higienização)",
+        "palavras_chave_descricao": ["avental", "capote", "bata"]
+      }
+    ]
+  },
+
+  "inflamaveis": {
+    "agente": "Inflamáveis",
+    "tipo": "periculosidade",
+    "nr": "NR-16 Anexo 2",
+    "limite_tolerancia": "Atividade em área de risco com inflamáveis (ver descritivos da NR-16)",
+    "epis_requeridos": [
+      {
+        "tipo": "Vestuário antichama",
+        "obrigatorio": true,
+        "descricao": "Vestuário em tecido retardante (Nomex, FR Cotton ou similar)",
+        "validade_pratica_dias": {"padrao": 365},
+        "validade_default_dias": 365,
+        "fonte_validade": "Recomendação Honeywell (vestuário antichama: 12 meses ou conforme degradação visível)",
+        "palavras_chave_descricao": ["antichama", "retardante", "nomex", "fr cotton", "ignífugo"]
+      },
+      {
+        "tipo": "Calçado antiestático",
+        "obrigatorio": true,
+        "descricao": "Calçado de segurança antiestático para áreas com inflamáveis",
+        "validade_pratica_dias": {"padrao": 365},
+        "validade_default_dias": 365,
+        "fonte_validade": "NR-6 (calçado: 12 meses)",
+        "palavras_chave_descricao": ["calçado antiest", "bota antiest", "bota seg"]
+      }
+    ],
+    "observacao_pericial": "Periculosidade por inflamáveis caracteriza-se pela ATIVIDADE EM ÁREA DE RISCO, não apenas pela exposição. EPI mitiga consequência mas NÃO elimina o adicional (40%)."
+  },
+
+  "energia_eletrica": {
+    "agente": "Energia Elétrica",
+    "tipo": "periculosidade",
+    "nr": "NR-16 Anexo 4 + NR-10",
+    "limite_tolerancia": "Atividades em sistema elétrico de potência ou em proximidade",
+    "epis_requeridos": [
+      {
+        "tipo": "Conjunto NR-10 / Vestuário antiarco",
+        "obrigatorio": true,
+        "descricao": "Vestimenta condutiva ou de proteção contra arco elétrico, classe conforme tensão",
+        "validade_pratica_dias": {"vestimenta": 365, "ca_legal": 1825},
+        "validade_default_dias": 365,
+        "fonte_validade": "NR-10 + recomendação fabricante (uso: 12 meses; CA: 5 anos)",
+        "palavras_chave_descricao": ["nr-10", "nr 10", "antiarco", "antiarc", "conjunto eletricista"]
+      },
+      {
+        "tipo": "Capacete classe B",
+        "obrigatorio": true,
+        "descricao": "Capacete de segurança para isolação elétrica até 20.000V",
+        "validade_pratica_dias": {"padrao": 1095},
+        "validade_default_dias": 1095,
+        "fonte_validade": "NR-6 (capacete: até 36 meses)",
+        "palavras_chave_descricao": ["capacete classe b", "capacete eletricista", "capacete isol"]
+      },
+      {
+        "tipo": "Luvas isolantes de borracha",
+        "obrigatorio": true,
+        "descricao": "Luvas isolantes classe conforme tensão (0, 1, 2, 3, 4)",
+        "validade_pratica_dias": {"inspecao": 180, "uso_total": 730},
+        "validade_default_dias": 180,
+        "fonte_validade": "NR-10 (inspeção a cada 6 meses; substituir a cada 2 anos)",
+        "palavras_chave_descricao": ["luva isolante", "luva borracha", "luva eletricista"]
+      },
+      {
+        "tipo": "Calçado dielétrico",
+        "obrigatorio": true,
+        "descricao": "Calçado de borracha sem componentes metálicos",
+        "validade_pratica_dias": {"padrao": 365},
+        "validade_default_dias": 365,
+        "fonte_validade": "NR-10 + recomendação fabricante (12 meses)",
+        "palavras_chave_descricao": ["calçado dielétr", "bota dielét", "calçado isol"]
+      }
+    ],
+    "observacao_pericial": "Periculosidade caracteriza-se pela ATIVIDADE EM SEP (sistema elétrico de potência) ou em proximidade. EPI é OBRIGATÓRIO mas NÃO elimina o adicional (30%)."
+  }
+}

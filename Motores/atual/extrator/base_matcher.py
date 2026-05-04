@@ -16,7 +16,6 @@ import sys
 import unicodedata
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "database"))
 
 
 # ============================================================
@@ -71,7 +70,7 @@ def _load_base(table, fields='id,nome'):
     if table in _cache:
         return _cache[table]
     try:
-        from supabase_client import _get
+        from database.supabase_client import _get
         data = _get(f'{table}?select={fields}&limit=5000')
         # Indexar por nome normalizado
         index = {}
@@ -109,7 +108,7 @@ def match_empresa(nome, cnpj=None):
     """Busca empresa na base. Prioriza CNPJ se disponível."""
     if cnpj:
         try:
-            from supabase_client import _get
+            from database.supabase_client import _get
             cnpj_clean = re.sub(r'[^\d]', '', cnpj)
             if len(cnpj_clean) >= 11:
                 results = _get(f'empresas?cnpj=like.*{cnpj_clean[-8:]}*&limit=1')
@@ -125,7 +124,7 @@ def match_advogado(nome, oab=None):
     """Busca advogado na base. Prioriza OAB se disponível."""
     if oab:
         try:
-            from supabase_client import _get
+            from database.supabase_client import _get
             # Extrair número da OAB
             oab_num = re.sub(r'[^\d]', '', oab)
             if len(oab_num) >= 4:

@@ -1,0 +1,11 @@
+# Mapeamento processo → PDF source para os testes do extrator v2.
+# Formato: <numero_processo>=<caminho_absoluto_do_pdf>
+1001709-04.2023.5.02.0087=/Users/guilhermenunes/Downloads/processos antigos/Processo_1001709-04.2023.5.02.0087.pdf
+1000666-93.2024.5.02.0023=/Users/guilhermenunes/Downloads/processos antigos/Processo_1000666-93.2024.5.02.0023.pdf
+1000486-77.2024.5.02.0023=/Users/guilhermenunes/Downloads/processos antigos/Processo_1000486-77.2024.5.02.0023.pdf
+1000485-88.2024.5.02.0089=/Users/guilhermenunes/Downloads/processos antigos/Processo_1000485-88.2024.5.02.0089.pdf
+1000479-81.2024.5.02.0089=/Users/guilhermenunes/Downloads/processos antigos/Processo_1000479-81.2024.5.02.0089.pdf
+1000437-80.2024.5.02.0073=/Users/guilhermenunes/Downloads/processos antigos/Processo_1000437-80.2024.5.02.0073.pdf
+1000224-30.2024.5.02.0023=/Users/guilhermenunes/Downloads/processos antigos/Processo_1000224-30.2024.5.02.0023.pdf
+1000051-02.2024.5.02.0089=/Users/guilhermenunes/Downloads/processos antigos/Processo_1000051-02.2024.5.02.0089.pdf
+1000023-34.2024.5.02.0089=/Users/guilhermenunes/Downloads/processos antigos/Processo_1000023-34.2024.5.02.0089.pdf

@@ -1,0 +1,37 @@
+{
+  "Processo_0010471-24.2025.5.15.0045": {
+    "hash": "f2825a4373015443",
+    "vara": "2ª Vara do Trabalho de São Jos",
+    "trt": "TRT15",
+    "dem": "(vigente)",
+    "campos_faltando": 2
+  },
+  "Processo_1000023-34.2024.5.02.0089": {
+    "hash": "b2f16bf5364b3393",
+    "vara": "89ª Vara do Trabalho de São Pa",
+    "trt": "TRT2",
+    "dem": "",
+    "campos_faltando": 1
+  },
+  "Processo_1000051-23.2026.5.02.0221-1": {
+    "hash": "9c2caab3fa4dc19f",
+    "vara": "AJUDE 4.0",
+    "trt": "TRT2",
+    "dem": "",
+    "campos_faltando": 0
+  },
+  "Processo_1000112-49.2024.5.02.0221": {
+    "hash": "3034b6d4a1fa8070",
+    "vara": "1º Núcleo de Justiça 4.0",
+    "trt": "TRT2",
+    "dem": "",
+    "campos_faltando": 0
+  },
+  "Processo_1000042-95.2025.5.02.0221": {
+    "hash": "69428333df6036f0",
+    "vara": "1º Núcleo de Justiça 4.0",
+    "trt": "TRT2",
+    "dem": "(vigente)",
+    "campos_faltando": 1
+  }
+}

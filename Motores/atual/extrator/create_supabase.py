@@ -11,10 +11,8 @@ Modo UPSERT:
 import json, os, re, sys
 from pathlib import Path
 
-# Adicionar database/ ao path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "database"))
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from supabase_client import (
+# Pacote `smartflow` instalado em editable mode (pip install -e .)
+from database.supabase_client import (
     upsert_processo, get_processo_id,
     upsert_processo_peritos, upsert_agentes, upsert_quesitos,
     get_or_create_perito, _get, _patch,
@@ -22,8 +20,9 @@ from supabase_client import (
     upsert_reclamante, vincular_reclamante_processo,
     upsert_advogado, vincular_advogado_processo,
     upsert_assistente_tecnico, vincular_assistente_processo,
+    upsert_honorario,
 )
-from utils.text import normalize_name
+from extrator.utils.text import normalize_name
 
 # ── Caminhos ──────────────────────────────────────────────────────────────────
 RESULTS_PATH = "Dados/json/results.json"
@@ -167,7 +166,8 @@ def main():
         elif 'insalubridade' in pedido:
             proc_data['tipo_pericia'] = 'INS'
 
-        proc_data['status'] = 'ativo'
+        # NOTA: campo `status` DEPRECATED — use `fase` (setado após upsert pelo hook derive_fase).
+        # Mantemos a coluna por compat mas não escrevemos mais nela.
 
         # ── Normalizar nomes (Title Case ABNT) ──
         for name_col in ('reclamante_nome', 'juiz', 'cidade', 'cargo'):
@@ -283,6 +283,55 @@ def main():
                 if ast_id:
                     vincular_assistente_processo(pid, ast_id, parte=ast.get("parte", ""))
 
+        # ── Fase: derivada após todos os upserts (precisa do honorário gravado) ──
+        # Adiada para depois do upsert de honorário abaixo
+        _deve_atualizar_fase = True
+
+        # ── Honorários (tabela satélite — só upserta se houver sentença) ──
+        if record.get("Sentença Encontrada"):
+            try:
+                # Converter datas DD/MM/YYYY → YYYY-MM-DD para o Supabase
+                def _date_to_iso(d):
+                    if not d or len(d) != 10:
+                        return None
+                    if "/" in d:
+                        dia, mes, ano = d.split("/")
+                        return f"{ano}-{mes}-{dia}"
+                    return d  # já em ISO
+
+                valor = record.get("Honorários")
+                if isinstance(valor, str) and valor:
+                    valor = valor.replace(",", ".")
+                    try:
+                        valor = float(valor)
+                    except ValueError:
+                        valor = None
+                elif valor == "":
+                    valor = None
+
+                upsert_honorario(
+                    processo_id=pid,
+                    valor_arbitrado=valor,
+                    pagador=clean_str(record.get("Pagador Honorários", "")),
+                    data_sentenca=_date_to_iso(record.get("Data da Sentença", "")),
+                    resultado_pericia=clean_str(record.get("Resultado Perícia", "")),
+                    data_previsao_pagamento=_date_to_iso(record.get("Data Previsão Pagamento", "")),
+                    status="aguardando",
+                )
+                print(f"     ↳ honorário upsert: R$ {valor or '-'} ({record.get('Pagador Honorários', '?')})")
+            except Exception as _e:
+                print(f"     ⚠ falha upsert honorário: {_e}")
+
+        # ── Atualizar fase derivada (após processo + honorário gravados) ──
+        if _deve_atualizar_fase:
+            try:
+                from database.fases import update_fase_for_numero
+                fase = update_fase_for_numero(num_proc)
+                if fase:
+                    print(f"     ↳ fase: {fase}")
+            except Exception as _e:
+                print(f"     ⚠ falha atualizar fase: {_e}")
+
     print(f"\n  Resumo: {updated} atualizados, {added} novos")
 
     # ── Generate missing_report.txt ──
@@ -305,6 +354,6 @@ if __name__ == "__main__":
 
     # Self-healing: comparar extração vs Supabase após upsert
     if '--selfhealing' in sys.argv:
-        from selfhealing import run_selfhealing
+        from extrator.selfhealing import run_selfhealing
         print("\n" + "=" * 60)
         run_selfhealing(verbose='--verbose' in sys.argv)

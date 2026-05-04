@@ -1,0 +1,944 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Roteirizador — Planejar Semana (Format A · interativo)</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+<style>
+  body { font-family: 'Inter', sans-serif; background-color: #f8f9fa; color: #191c1d; }
+  h1, h2, h3, .font-headline { font-family: 'Manrope', sans-serif; letter-spacing: -0.01em; }
+  .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400, 'opsz' 24; }
+  .primary-gradient { background: linear-gradient(135deg, #a63500 0%, #c94b18 100%); }
+  .ambient-shadow { box-shadow: 0 8px 24px -4px rgba(25, 28, 29, 0.04); }
+  .ambient-shadow-sm { box-shadow: 0 4px 12px -2px rgba(25, 28, 29, 0.03); }
+  .dropzone-dashed { background-image: repeating-linear-gradient(45deg, transparent, transparent 6px, rgba(140,113,104,0.08) 6px, rgba(140,113,104,0.08) 12px); border: 1.5px dashed rgba(140,113,104,0.25); }
+  .draggable[draggable="true"]:hover { background: #f3f4f5; cursor: grab; }
+  .draggable.dragging { opacity: 0.4; }
+  .day-row.drag-over { background: rgba(166,53,0,0.08) !important; }
+  .day-row.drag-over .drop-hint { color: #a63500 !important; font-weight: 700; }
+  details > summary { list-style: none; }
+  details > summary::-webkit-details-marker { display: none; }
+  .toast-enter { animation: slideIn 0.3s ease-out; }
+  @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+  .modal-fade { animation: fadeIn 0.2s ease-out; }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+</style>
+</head>
+<body class="min-h-screen">
+
+<!-- Sidebar -->
+<aside class="fixed left-0 top-0 h-screen flex flex-col py-6 pl-4 bg-[#f3f4f5] w-60 z-40">
+  <div class="mb-10 px-4">
+    <h2 class="text-2xl font-black text-[#191c1d] font-headline">ExpertFlow</h2>
+    <p class="text-[10px] font-semibold uppercase tracking-widest text-[#E8612D] mt-1">Judicial Precision</p>
+  </div>
+  <nav class="flex-1 space-y-1">
+    <a class="flex items-center gap-3 px-4 py-3 text-[#191c1d] hover:text-[#E8612D] transition-all font-headline text-sm font-semibold uppercase tracking-wider" href="#">
+      <span class="material-symbols-outlined">dashboard</span>Dashboard
+    </a>
+    <a class="flex items-center gap-3 px-4 py-3 text-[#191c1d] hover:text-[#E8612D] transition-all font-headline text-sm font-semibold uppercase tracking-wider" href="#">
+      <span class="material-symbols-outlined">gavel</span>Processos
+    </a>
+    <a class="flex items-center gap-3 px-4 py-3 text-[#191c1d] hover:text-[#E8612D] transition-all font-headline text-sm font-semibold uppercase tracking-wider" href="#">
+      <span class="material-symbols-outlined">auto_awesome</span>Assistente
+    </a>
+    <a class="flex items-center gap-3 px-4 py-3 text-[#191c1d] hover:text-[#E8612D] transition-all font-headline text-sm font-semibold uppercase tracking-wider" href="#">
+      <span class="material-symbols-outlined">payments</span>Financeiro
+    </a>
+    <a class="flex items-center gap-3 px-4 py-3 bg-white text-[#E8612D] ambient-shadow rounded-r-full mr-4 font-headline text-sm font-semibold uppercase tracking-wider" href="#">
+      <span class="material-symbols-outlined">explore</span>Roteirizador
+    </a>
+    <a class="flex items-center gap-3 px-4 py-3 text-[#191c1d] hover:text-[#E8612D] transition-all font-headline text-sm font-semibold uppercase tracking-wider" href="#">
+      <span class="material-symbols-outlined">settings</span>Configurações
+    </a>
+  </nav>
+</aside>
+
+<!-- Main -->
+<main class="ml-60 px-8 pt-6 pb-12">
+  <header class="flex justify-between items-center mb-6">
+    <div class="flex items-center gap-3">
+      <div class="bg-[#E8612D]/10 p-2 rounded-xl">
+        <span class="material-symbols-outlined text-[#E8612D]" style="font-variation-settings: 'FILL' 1;">location_on</span>
+      </div>
+      <h1 class="text-3xl font-extrabold tracking-tight font-headline">Roteirizador</h1>
+    </div>
+    <div class="flex items-center gap-4">
+      <button class="p-2 hover:bg-[#edeeef] transition rounded-full"><span class="material-symbols-outlined text-[#59413a]">search</span></button>
+      <button class="relative p-2 hover:bg-[#edeeef] transition rounded-full">
+        <span class="material-symbols-outlined text-[#59413a]">notifications</span>
+        <span class="absolute top-2 right-2 w-2 h-2 bg-[#E8612D] rounded-full"></span>
+      </button>
+      <div class="flex items-center gap-3 ml-2 pl-4 border-l border-[#e0bfb5]/30">
+        <div class="text-right">
+          <div class="text-sm font-semibold">Anna Paula Marsiglia</div>
+          <div class="text-[10px] uppercase tracking-wider text-[#59413a]">Perita Trabalhista</div>
+        </div>
+        <div class="w-9 h-9 rounded-full bg-[#fda688] flex items-center justify-center text-white font-bold">A</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Tabs -->
+  <div class="flex border-b border-[#e1e3e4] mb-6">
+    <button id="tab-btn-planejar" onclick="switchTab('planejar')" class="px-6 py-3 text-[#a63500] font-bold border-b-2 border-[#a63500] flex items-center gap-2 font-headline text-sm">
+      <span class="material-symbols-outlined text-base">edit_calendar</span>Planejar Semana
+    </button>
+    <button id="tab-btn-salvas" onclick="switchTab('salvas')" class="px-6 py-3 text-[#59413a] font-medium hover:text-[#191c1d] flex items-center gap-2 font-headline text-sm">
+      <span class="material-symbols-outlined text-base">history</span>Rotas Salvas
+    </button>
+  </div>
+
+  <!-- ============== TAB: PLANEJAR SEMANA ============== -->
+  <div id="tab-planejar">
+
+  <!-- Week selector -->
+  <div class="flex items-center justify-between bg-white ambient-shadow rounded-xl px-6 py-4 mb-6">
+    <div class="flex items-center gap-4">
+      <button class="p-2 rounded-full hover:bg-[#edeeef] transition"><span class="material-symbols-outlined text-[#59413a]">chevron_left</span></button>
+      <div class="text-center min-w-[280px]">
+        <div class="text-xl font-bold font-headline tracking-tight">Semana 14/04 – 18/04/2026</div>
+        <div class="text-[11px] uppercase tracking-widest text-[#59413a]">5 dias úteis</div>
+      </div>
+      <button class="p-2 rounded-full hover:bg-[#edeeef] transition"><span class="material-symbols-outlined text-[#59413a]">chevron_right</span></button>
+    </div>
+    <div class="flex gap-3">
+      <button class="px-4 py-2 text-sm font-semibold text-[#a63500] hover:bg-[#a63500]/5 rounded-lg transition">Hoje</button>
+      <button class="px-4 py-2 text-sm font-semibold border-2 border-[#a63500]/30 text-[#a63500] hover:bg-[#a63500]/5 rounded-lg transition flex items-center gap-2">
+        <span class="material-symbols-outlined text-base">add</span>Avulsa
+      </button>
+    </div>
+  </div>
+
+  <!-- Main grid -->
+  <div class="grid grid-cols-12 gap-6">
+    <section class="col-span-5">
+      <div class="flex items-baseline justify-between mb-4">
+        <h2 class="text-lg font-bold font-headline">Pool por cidade</h2>
+        <span id="pool-count" class="text-xs uppercase tracking-widest text-[#59413a]">— perícias</span>
+      </div>
+      <div class="grid grid-cols-3 gap-2 mb-4 bg-white ambient-shadow-sm rounded-lg p-3">
+        <select class="text-xs font-semibold bg-transparent border-b border-[#e0bfb5]/30 focus:border-[#a63500] focus:outline-none py-1.5"><option>Tipo: Todos</option></select>
+        <select class="text-xs font-semibold bg-transparent border-b border-[#e0bfb5]/30 focus:border-[#a63500] focus:outline-none py-1.5"><option>Urgência: Todas</option></select>
+        <select class="text-xs font-semibold bg-transparent border-b border-[#e0bfb5]/30 focus:border-[#a63500] focus:outline-none py-1.5"><option>Vara: Todas</option></select>
+      </div>
+      <div id="pool-list" class="space-y-2"></div>
+    </section>
+
+    <section class="col-span-7">
+      <div class="flex items-baseline justify-between mb-4">
+        <h2 class="text-lg font-bold font-headline">Sua semana</h2>
+        <span id="week-summary" class="text-xs uppercase tracking-widest text-[#59413a]">— paradas em — dias</span>
+      </div>
+      <div id="week-list" class="bg-white ambient-shadow rounded-xl divide-y divide-[#edeeef]/80 overflow-hidden"></div>
+    </section>
+  </div>
+  </div><!-- end tab-planejar -->
+
+  <!-- ============== TAB: ROTAS SALVAS ============== -->
+  <div id="tab-salvas" class="hidden">
+    <div class="flex items-baseline justify-between mb-4">
+      <h2 class="text-2xl font-extrabold tracking-tight font-headline">Rotas Salvas</h2>
+      <span id="saved-count" class="text-xs uppercase tracking-widest text-[#59413a]">— rotas</span>
+    </div>
+    <div id="saved-routes-list" class="bg-white ambient-shadow rounded-xl overflow-hidden mb-6"></div>
+    <div id="saved-route-details"></div>
+  </div>
+</main>
+
+<!-- Modal: Envio em Massa -->
+<div id="modal-envio" class="hidden fixed inset-0 z-50 modal-fade">
+  <div class="absolute inset-0 bg-black/50"></div>
+  <div class="relative max-w-2xl mx-auto mt-20 bg-white rounded-2xl ambient-shadow overflow-hidden">
+    <div class="px-6 py-5 border-b border-[#edeeef] flex items-center justify-between">
+      <div>
+        <h3 class="text-xl font-bold font-headline" id="modal-title">Confirmar e enviar e-mails</h3>
+        <p class="text-sm text-[#59413a]" id="modal-subtitle"></p>
+      </div>
+      <button onclick="closeModal()" class="p-2 hover:bg-[#edeeef] rounded-full transition"><span class="material-symbols-outlined">close</span></button>
+    </div>
+    <div class="px-6 py-5 max-h-[60vh] overflow-y-auto">
+      <div class="bg-[#fff8f5] border border-[#a63500]/15 rounded-lg p-4 mb-4">
+        <div class="flex items-start gap-3">
+          <span class="material-symbols-outlined text-[#a63500]" style="font-variation-settings: 'FILL' 1;">info</span>
+          <div class="text-sm">
+            <div class="font-semibold mb-1">Ao confirmar, vai acontecer:</div>
+            <ol class="list-decimal list-inside space-y-0.5 text-[#59413a]">
+              <li>Cada parada vira uma perícia agendada (insere em <code class="text-[11px] bg-[#edeeef] px-1 rounded">pericias</code>)</li>
+              <li>Fase de cada processo muda automaticamente para <span class="font-semibold">'pericia'</span></li>
+              <li>E-mails marcados abaixo serão enviados aos advogados/RH</li>
+            </ol>
+          </div>
+        </div>
+      </div>
+      <div id="modal-paradas-list" class="space-y-3"></div>
+    </div>
+    <div class="px-6 py-4 border-t border-[#edeeef] bg-[#f8f9fa] flex items-center justify-between gap-3">
+      <button onclick="closeModal()" class="px-4 py-2 text-sm font-semibold text-[#59413a] hover:text-[#191c1d]">Cancelar</button>
+      <div class="flex items-center gap-2">
+        <button id="modal-defer-btn" onclick="confirmAndDefer()" class="px-5 py-2.5 border-2 border-[#a63500]/30 text-[#a63500] font-bold rounded-lg hover:bg-[#a63500]/5 transition flex items-center gap-2">
+          <span class="material-symbols-outlined text-base">schedule</span>
+          <span>Confirmar e enviar depois</span>
+        </button>
+        <button id="modal-send-btn" onclick="confirmAndSend()" class="px-5 py-2.5 bg-[#a63500] text-white font-bold rounded-lg hover:bg-[#822800] transition flex items-center gap-2">
+          <span class="material-symbols-outlined text-base">send</span>
+          <span id="modal-send-text">Confirmar e enviar 0 agora</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Toast container -->
+<div id="toast-container" class="fixed bottom-6 right-6 z-50 space-y-2"></div>
+
+<script>
+// ==================== STATE ====================
+const initialPool = {
+  'sao-paulo': { name: 'São Paulo', processes: [
+    { id: 'p1',  cnj: '1001245-88.2023.5.02.0002', empresa: 'Logística TransGlobal S.A.',  endereco: 'Av. Queiroz Filho, 1700 · Vila Leopoldina', tipo: 'Insalubridade',  prazo: 3 },
+    { id: 'p2',  cnj: '1003421-11.2023.5.02.0002', empresa: 'TechSolutions Informática',    endereco: 'Av. Pres. Altino, 2200 · Jaguaré',          tipo: 'Periculosidade', prazo: 5 },
+    { id: 'p3',  cnj: '0000456-45.2024.5.02.0089', empresa: 'Supermercados Preço Justo',    endereco: 'Rua Butantã, 450 · Pinheiros',              tipo: 'Insalubridade',  prazo: 19 },
+    { id: 'p4',  cnj: '1002199-77.2024.5.02.0011', empresa: 'Construtora Horizonte SP',     endereco: 'Rua da Lapa, 800 · Lapa',                   tipo: 'Periculosidade', prazo: 10 },
+    { id: 'p5',  cnj: '1004567-89.2024.5.02.0033', empresa: 'Indústrias Mooca',             endereco: 'Rua Mooca, 1200 · Mooca',                   tipo: 'Insalubridade',  prazo: 25 },
+    { id: 'p6',  cnj: '1005678-12.2024.5.02.0044', empresa: 'Comércio Tatuapé',             endereco: 'Av. Tatuapé, 500 · Tatuapé',                tipo: 'Periculosidade', prazo: 30 },
+    { id: 'p7',  cnj: '1006789-34.2024.5.02.0055', empresa: 'Logística Penha',              endereco: 'Rua Penha, 100 · Penha',                    tipo: 'Insalubridade',  prazo: 15 },
+    { id: 'p8',  cnj: '1007890-56.2024.5.02.0066', empresa: 'Serviços Centro',              endereco: 'Av. Centro, 50 · Sé',                       tipo: 'Periculosidade', prazo: 8 },
+  ]},
+  'osasco':    { name: 'Osasco',    processes: [
+    { id: 'p9',  cnj: '1001832-20.2025.5.02.0511', empresa: 'Vendemmia Comercio',           endereco: 'Avenida Portugal, 325 · Itaqui',            tipo: 'Periculosidade', prazo: 7 },
+    { id: 'p10', cnj: '1001455-88.2024.5.02.0512', empresa: 'Indústrias Metalúrgicas',      endereco: 'Centro · Osasco',                            tipo: 'Periculosidade', prazo: 12 },
+    { id: 'p11', cnj: '1002766-31.2024.5.02.0513', empresa: 'Logística Osasco LTDA',        endereco: 'Vila Yara · Osasco',                         tipo: 'Insalubridade',  prazo: 18 },
+  ]},
+  'itapevi':   { name: 'Itapevi',   processes: [
+    { id: 'p12', cnj: '1003001-12.2024.5.02.0411', empresa: 'Mercado Itapevi',              endereco: 'Centro · Itapevi',                           tipo: 'Insalubridade',  prazo: 22 },
+    { id: 'p13', cnj: '1003002-13.2024.5.02.0412', empresa: 'Distribuidora Y',              endereco: 'Vila Z · Itapevi',                           tipo: 'Periculosidade', prazo: 9 },
+    { id: 'p14', cnj: '1003003-14.2024.5.02.0413', empresa: 'Indústria W',                  endereco: 'Bairro K · Itapevi',                         tipo: 'Insalubridade',  prazo: 14 },
+    { id: 'p15', cnj: '1003004-15.2024.5.02.0414', empresa: 'Serviços L',                   endereco: 'Av. M · Itapevi',                            tipo: 'Periculosidade', prazo: 6 },
+  ]},
+  'guarulhos': { name: 'Guarulhos', processes: [
+    { id: 'p16', cnj: '1004001-21.2024.5.02.0211', empresa: 'Aero Logística',               endereco: 'Próx. Aeroporto · Guarulhos',                tipo: 'Periculosidade', prazo: 4 },
+    { id: 'p17', cnj: '1004002-22.2024.5.02.0212', empresa: 'Comércio GRU',                 endereco: 'Centro · Guarulhos',                         tipo: 'Insalubridade',  prazo: 20 },
+  ]},
+  'embu':      { name: 'Embu das Artes', processes: [
+    { id: 'p18', cnj: '1005001-31.2024.5.02.0311', empresa: 'Artesanato Embu',              endereco: 'Centro · Embu das Artes',                    tipo: 'Insalubridade',  prazo: 28 },
+  ]},
+};
+
+const state = {
+  pool: structuredClone(initialPool),
+  expandedCities: new Set(['sao-paulo']),
+  days: [
+    { key: 'segunda', label: 'Segunda', date: '14/04/2026', paradas: [], saida: '09:00', duracao: 60, buffer: 30, status: 'empty', emailsPending: 0 },
+    { key: 'terca',   label: 'Terça',   date: '15/04/2026', paradas: [], saida: '09:00', duracao: 60, buffer: 30, status: 'empty', emailsPending: 0 },
+    { key: 'quarta',  label: 'Quarta',  date: '16/04/2026', paradas: [], saida: '09:00', duracao: 60, buffer: 30, status: 'empty', emailsPending: 0 },
+    { key: 'quinta',  label: 'Quinta',  date: '17/04/2026', paradas: [], saida: '09:00', duracao: 60, buffer: 30, status: 'empty', emailsPending: 0 },
+    { key: 'sexta',   label: 'Sexta',   date: '18/04/2026', paradas: [], saida: '09:00', duracao: 60, buffer: 30, status: 'empty', emailsPending: 0 },
+  ],
+  expandedDay: 'segunda',
+  modalDayKey: null,
+  activeTab: 'planejar',
+  selectedSavedRoute: 'sr1',
+  savedRoutes: [
+    { id: 'sr1', dayKey: null, label: 'Rota 10/04/2026', date: '10/04/2026', status: 'concluida', createdAt: '08/04/2026',
+      paradas: [
+        { hora_inicio: '09:00', cnj: '1010001-12.2024.5.02.0001', empresa: 'Justiça Federal — Seção Judiciária', endereco: 'Av. Rio Branco, 243 · Centro · Rio de Janeiro', cidade: 'Rio de Janeiro', tipo: 'Periculosidade', prazo: 0 },
+        { hora_inicio: '11:30', cnj: '2020002-23.2024.5.02.0002', empresa: 'TRT 1ª Região',                         endereco: 'Av. Pres. Antônio Carlos, 251 · Centro · Rio de Janeiro', cidade: 'Rio de Janeiro', tipo: 'Insalubridade',  prazo: 0 },
+        { hora_inicio: '15:00', cnj: '3030003-34.2024.5.02.0003', empresa: 'Fórum Central da Comarca da Capital',  endereco: 'Av. Erasmo Braga, 115 · Centro · Rio de Janeiro',         cidade: 'Rio de Janeiro', tipo: 'Periculosidade', prazo: 0 },
+      ]
+    },
+    { id: 'sr2', dayKey: null, label: 'Rota Norte', date: '08/04/2026', status: 'concluida', createdAt: '01/04/2026',
+      paradas: [
+        { hora_inicio: '08:00', cnj: '4040001-21.2024.5.02.0211', empresa: 'Aero Logística', endereco: 'Próx. Aeroporto · Guarulhos', cidade: 'Guarulhos', tipo: 'Periculosidade', prazo: 0 },
+        { hora_inicio: '10:00', cnj: '4040002-22.2024.5.02.0212', empresa: 'Comércio GRU',   endereco: 'Centro · Guarulhos',          cidade: 'Guarulhos', tipo: 'Insalubridade',  prazo: 0 },
+        { hora_inicio: '13:00', cnj: '5050001-31.2024.5.02.0321', empresa: 'Indústrias Cajamar', endereco: 'R. Cajamar, 50 · Cajamar', cidade: 'Cajamar', tipo: 'Periculosidade', prazo: 0 },
+        { hora_inicio: '15:30', cnj: '6060001-41.2024.5.02.0411', empresa: 'Distribuidora Itapevi', endereco: 'R. Itapevi, 75 · Itapevi', cidade: 'Itapevi', tipo: 'Insalubridade', prazo: 0 },
+      ]
+    },
+  ],
+};
+
+// ==================== HELPERS ====================
+const $ = (sel) => document.querySelector(sel);
+const html = (s) => s.replace(/^\s+/gm, '').replace(/\n/g, '');
+const findProcess = (id) => {
+  for (const c of Object.values(state.pool)) { const p = c.processes.find(p => p.id === id); if (p) return p; }
+  for (const d of state.days) { const p = d.paradas.find(p => p.id === id); if (p) return p; }
+  return null;
+};
+const findCityKey = (id) => {
+  for (const [k, c] of Object.entries(state.pool)) { if (c.processes.some(p => p.id === id)) return k; }
+  return null;
+};
+const totalPool = () => Object.values(state.pool).reduce((s, c) => s + c.processes.length, 0);
+const totalParadas = () => state.days.reduce((s, d) => s + d.paradas.length, 0);
+const daysWithParadas = () => state.days.filter(d => d.paradas.length > 0).length;
+
+const minutesToTime = (mins) => `${String(Math.floor(mins/60)).padStart(2,'0')}:${String(mins%60).padStart(2,'0')}`;
+const timeToMinutes = (t) => { const [h,m] = t.split(':').map(Number); return h*60+m; };
+const recalcHorarios = (day) => {
+  const startMin = timeToMinutes(day.saida);
+  const incr = day.duracao + day.buffer;
+  day.paradas.forEach((p, i) => { p.hora_inicio = minutesToTime(startMin + i*incr); });
+};
+const computedTermino = (day) => {
+  if (!day.paradas.length) return '';
+  const startMin = timeToMinutes(day.saida);
+  const totalMin = startMin + day.paradas.length * day.duracao + (day.paradas.length-1) * day.buffer;
+  return minutesToTime(totalMin);
+};
+
+const tipoBadge = (tipo) => tipo === 'Insalubridade'
+  ? '<span class="text-[9px] font-bold uppercase bg-orange-50 text-orange-600 px-2 py-0.5 rounded">Insalubridade</span>'
+  : '<span class="text-[9px] font-bold uppercase bg-[#a63500]/10 text-[#a63500] px-2 py-0.5 rounded">Periculosidade</span>';
+const prazoBadge = (prazo) => {
+  if (prazo <= 7)  return `<span class="text-[10px] font-bold flex items-center gap-1 text-[#ba1a1a]"><span class="material-symbols-outlined text-[12px]">priority_high</span>${prazo} dias</span>`;
+  if (prazo <= 15) return `<span class="text-[10px] font-bold flex items-center gap-1 text-orange-500"><span class="material-symbols-outlined text-[12px]">warning</span>${prazo} dias</span>`;
+  return `<span class="text-[10px] font-bold flex items-center gap-1 text-green-600"><span class="material-symbols-outlined text-[12px]">check_circle</span>${prazo} dias</span>`;
+};
+
+// ==================== RENDER POOL ====================
+function renderPool() {
+  const container = $('#pool-list');
+  $('#pool-count').textContent = `${totalPool()} perícias`;
+
+  container.innerHTML = '';
+  for (const [key, city] of Object.entries(state.pool)) {
+    const expanded = state.expandedCities.has(key);
+    const card = document.createElement('div');
+    card.className = 'bg-white ambient-shadow-sm rounded-xl';
+
+    const header = document.createElement('div');
+    header.className = 'flex items-center justify-between px-4 py-3 cursor-pointer hover:bg-[#f3f4f5]/50 transition';
+    header.innerHTML = html(`
+      <div class="flex items-center gap-2">
+        <span class="material-symbols-outlined text-[#59413a] text-lg">${expanded ? 'expand_more' : 'chevron_right'}</span>
+        <span class="font-bold font-headline">${city.name}</span>
+        <span class="text-xs font-bold bg-[#edeeef] text-[#59413a] px-2 py-0.5 rounded-full">${city.processes.length}</span>
+      </div>
+      <button class="px-3 py-1 text-[10px] font-bold uppercase tracking-wider bg-[#a63500]/10 text-[#a63500] hover:bg-[#a63500]/15 rounded-md transition" data-action="rota-cidade" data-city="${key}">+ Rota</button>
+    `);
+    header.addEventListener('click', (e) => {
+      if (e.target.closest('[data-action="rota-cidade"]')) return;
+      if (expanded) state.expandedCities.delete(key); else state.expandedCities.add(key);
+      renderPool();
+    });
+    card.appendChild(header);
+
+    if (expanded && city.processes.length) {
+      const list = document.createElement('div');
+      list.className = 'divide-y divide-[#edeeef]/60 px-2 pb-2 max-h-[480px] overflow-y-auto';
+      city.processes.forEach(p => {
+        const row = document.createElement('div');
+        row.className = 'draggable flex items-start gap-3 px-3 py-3 rounded-lg transition';
+        row.draggable = true;
+        row.dataset.processId = p.id;
+        row.innerHTML = html(`
+          <span class="material-symbols-outlined text-[#e0bfb5] text-base mt-0.5">drag_indicator</span>
+          <div class="flex-1 min-w-0">
+            <div class="font-bold text-sm font-headline">${p.cnj}</div>
+            <div class="text-xs text-[#59413a]">${p.empresa}</div>
+            <div class="flex items-center gap-1 text-[11px] text-[#59413a] mt-1">
+              <span class="material-symbols-outlined text-[12px]">location_on</span>${p.endereco}
+            </div>
+            <div class="flex items-center gap-2 mt-2">${tipoBadge(p.tipo)}${prazoBadge(p.prazo)}</div>
+          </div>
+        `);
+        row.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/process-id', p.id); row.classList.add('dragging'); });
+        row.addEventListener('dragend', () => row.classList.remove('dragging'));
+        list.appendChild(row);
+      });
+      card.appendChild(list);
+    } else if (expanded) {
+      const empty = document.createElement('div');
+      empty.className = 'px-4 pb-4 text-xs text-[#59413a]/60 italic';
+      empty.textContent = 'Todos os processos já estão alocados em algum dia.';
+      card.appendChild(empty);
+    }
+    container.appendChild(card);
+  }
+
+  // Event delegation: + Rota button
+  container.querySelectorAll('[data-action="rota-cidade"]').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      addCityToNextEmptyDay(btn.dataset.city);
+    });
+  });
+}
+
+// ==================== RENDER WEEK ====================
+function renderWeek() {
+  $('#week-summary').textContent = `${totalParadas()} paradas em ${daysWithParadas()} dias`;
+  const container = $('#week-list');
+  container.innerHTML = '';
+
+  state.days.forEach((day) => {
+    const isExpanded = state.expandedDay === day.key;
+    recalcHorarios(day);
+    const row = document.createElement('div');
+    row.className = 'day-row';
+    row.dataset.dayKey = day.key;
+
+    const summary = renderDaySummary(day, isExpanded);
+    row.appendChild(summary);
+    if (isExpanded) row.appendChild(renderDayBody(day));
+
+    // Drop handlers on the whole row
+    row.addEventListener('dragover', (e) => { e.preventDefault(); row.classList.add('drag-over'); });
+    row.addEventListener('dragleave', (e) => { if (!row.contains(e.relatedTarget)) row.classList.remove('drag-over'); });
+    row.addEventListener('drop', (e) => {
+      e.preventDefault(); row.classList.remove('drag-over');
+      const pid = e.dataTransfer.getData('text/process-id');
+      if (pid) handleDropOnDay(pid, day.key);
+    });
+
+    container.appendChild(row);
+  });
+}
+
+function renderDaySummary(day, isExpanded) {
+  const div = document.createElement('div');
+  div.className = 'flex items-center justify-between px-5 py-4 cursor-pointer hover:bg-[#f3f4f5]/50 transition';
+  const filled = day.paradas.length > 0;
+  const cidades = [...new Set(day.paradas.map(p => p.cidade))].join(', ');
+  const pendingNote = day.emailsPending > 0 ? ` · ${day.emailsPending} e-mail${day.emailsPending===1?'':'s'} pendente${day.emailsPending===1?'':'s'}` : '';
+  const subInfo = filled
+    ? `Saída ${day.saida} · Término ~${computedTermino(day)}${cidades ? ' · ' + cidades : ''}${pendingNote}`
+    : 'livre';
+  const statusBadge = day.status === 'confirmada'
+    ? (day.emailsPending > 0
+        ? '<span class="text-[9px] font-bold uppercase tracking-widest bg-amber-100 text-amber-800 px-2 py-0.5 rounded">confirmada · pendente</span>'
+        : '<span class="text-[9px] font-bold uppercase tracking-widest bg-green-100 text-green-700 px-2 py-0.5 rounded">confirmada</span>')
+    : '<span class="text-[9px] font-bold uppercase tracking-widest bg-[#edeeef] text-[#59413a] px-2 py-0.5 rounded">draft</span>';
+  const rightSide = filled
+    ? `<span class="text-xs font-semibold text-[#191c1d]">${day.paradas.length} ${day.paradas.length === 1 ? 'parada' : 'paradas'}</span>${statusBadge}`
+    : `<button data-action="expand-day" class="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider bg-[#a63500]/10 text-[#a63500] hover:bg-[#a63500]/15 rounded-md transition flex items-center gap-1">
+         <span class="material-symbols-outlined text-[14px]">add</span>Adicionar
+       </button>`;
+
+  div.innerHTML = html(`
+    <div class="flex items-center gap-3">
+      <span class="material-symbols-outlined text-[#59413a] transition-transform" style="${isExpanded ? 'transform:rotate(90deg);color:#a63500;' : ''}">chevron_right</span>
+      <div>
+        <div class="font-bold font-headline text-base ${filled ? '' : 'text-[#59413a]'}">${day.label} · ${day.date}</div>
+        <div class="text-[11px] ${filled ? 'text-[#59413a]' : 'text-[#59413a]/70'} drop-hint">${subInfo}</div>
+      </div>
+    </div>
+    <div class="flex items-center gap-3">${rightSide}</div>
+  `);
+  div.addEventListener('click', (e) => {
+    if (e.target.closest('[data-action="expand-day"]')) { state.expandedDay = day.key; renderWeek(); return; }
+    state.expandedDay = isExpanded ? null : day.key;
+    renderWeek();
+  });
+  return div;
+}
+
+function renderDayBody(day) {
+  const div = document.createElement('div');
+  div.className = 'px-5 pb-5 pt-1';
+
+  if (day.paradas.length === 0) {
+    div.innerHTML = html(`
+      <div class="dropzone-dashed rounded-lg text-center py-10 text-[#59413a]/70 mt-2">
+        <span class="material-symbols-outlined text-4xl mb-2 opacity-50">add_location_alt</span>
+        <div class="text-sm font-semibold">Solte uma cidade ou processo aqui</div>
+        <div class="text-xs mt-1">arraste da lista à esquerda</div>
+      </div>
+    `);
+    return div;
+  }
+
+  // Settings row
+  div.innerHTML = html(`
+    <div class="flex gap-6 mb-4 pb-3 border-b border-[#edeeef]/80 bg-[#f8f9fa]/40 -mx-5 px-5 py-3">
+      <div class="flex items-center gap-1.5 text-xs"><span class="material-symbols-outlined text-[#59413a] text-base">home</span><span class="text-[10px] uppercase tracking-wider text-[#59413a] font-semibold">Saída</span><input type="time" value="${day.saida}" data-edit="saida" data-day="${day.key}" class="font-bold font-headline bg-transparent w-20"></div>
+      <div class="flex items-center gap-1.5 text-xs"><span class="material-symbols-outlined text-[#59413a] text-base">timer</span><span class="text-[10px] uppercase tracking-wider text-[#59413a] font-semibold">Duração (min)</span><input type="number" value="${day.duracao}" data-edit="duracao" data-day="${day.key}" min="15" step="15" class="font-bold font-headline bg-transparent w-14"></div>
+      <div class="flex items-center gap-1.5 text-xs"><span class="material-symbols-outlined text-[#59413a] text-base">swap_horiz</span><span class="text-[10px] uppercase tracking-wider text-[#59413a] font-semibold">Buffer (min)</span><input type="number" value="${day.buffer}" data-edit="buffer" data-day="${day.key}" min="0" step="5" class="font-bold font-headline bg-transparent w-14"></div>
+    </div>
+  `);
+
+  // Paradas
+  const list = document.createElement('div');
+  list.className = 'space-y-3 mb-4';
+  day.paradas.forEach((p, idx) => {
+    const isFirst = idx === 0;
+    const item = document.createElement('div');
+    item.className = 'flex items-start gap-3';
+    item.innerHTML = html(`
+      <span class="material-symbols-outlined text-[#e0bfb5] text-base mt-2">drag_indicator</span>
+      <div class="flex items-center gap-2 px-3 py-1.5 bg-white ${isFirst ? 'border-2 border-[#a63500]/50' : 'border border-[#e0bfb5]/40'} rounded-lg shadow-sm">
+        <span class="material-symbols-outlined ${isFirst ? 'text-[#a63500]' : 'text-[#59413a]'} text-base">schedule</span>
+        <span class="${isFirst ? 'text-[#a63500]' : ''} font-bold text-lg font-headline">${p.hora_inicio}</span>
+      </div>
+      <div class="flex-1">
+        <div class="font-bold text-sm font-headline">${p.cnj.split('.')[0]} · ${p.empresa}</div>
+        <div class="flex items-center gap-1 text-xs text-[#59413a] mt-0.5">
+          <span class="material-symbols-outlined text-[12px]">location_on</span>${p.endereco}
+        </div>
+        <div class="flex items-center gap-2 mt-2">${tipoBadge(p.tipo)}${prazoBadge(p.prazo)}</div>
+      </div>
+      <button data-action="remove-parada" data-day="${day.key}" data-pid="${p.id}" title="Remover" class="p-1.5 hover:bg-[#ffdad6] rounded transition">
+        <span class="material-symbols-outlined text-[#ba1a1a] text-[16px]">close</span>
+      </button>
+    `);
+    list.appendChild(item);
+  });
+  div.appendChild(list);
+
+  // Action buttons
+  const actions = document.createElement('div');
+  actions.className = 'space-y-2';
+  const isConfirmed = day.status === 'confirmada';
+  const hasPendingEmails = isConfirmed && day.emailsPending > 0;
+  let confirmedBlock = '';
+  if (isConfirmed && hasPendingEmails) {
+    confirmedBlock = `
+      <div class="w-full bg-amber-50 text-amber-800 py-3 px-4 rounded-xl font-bold flex items-center justify-between border border-amber-200">
+        <div class="flex items-center gap-2">
+          <span class="material-symbols-outlined">mark_email_unread</span>
+          <span>Rota confirmada · ${day.emailsPending} ${day.emailsPending === 1 ? 'e-mail pendente' : 'e-mails pendentes'}</span>
+        </div>
+        <button data-action="send-now" data-day="${day.key}" class="px-4 py-1.5 bg-[#a63500] text-white text-sm rounded-md hover:bg-[#822800] transition flex items-center gap-1.5">
+          <span class="material-symbols-outlined text-base">send</span>Enviar agora
+        </button>
+      </div>`;
+  } else if (isConfirmed) {
+    confirmedBlock = `
+      <div class="w-full bg-green-50 text-green-700 py-3 rounded-xl font-bold flex items-center justify-center gap-2 border border-green-200">
+        <span class="material-symbols-outlined">verified</span>Rota confirmada · e-mails enviados
+      </div>`;
+  } else {
+    confirmedBlock = `
+      <button data-action="confirm-rota" data-day="${day.key}" class="w-full bg-[#a63500] text-white py-3 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-[#822800] active:scale-[0.99] transition">
+        Confirmar Rota <span class="material-symbols-outlined">arrow_forward</span>
+      </button>`;
+  }
+  actions.innerHTML = html(`
+    <button data-action="open-maps" data-day="${day.key}" class="w-full primary-gradient text-white py-3 rounded-xl font-bold flex items-center justify-center gap-3 ambient-shadow active:scale-[0.99] transition">
+      <span class="material-symbols-outlined">map</span>Abrir no Google Maps
+    </button>
+    ${confirmedBlock}
+  `);
+  div.appendChild(actions);
+
+  // Bind events
+  div.querySelectorAll('[data-edit]').forEach(input => {
+    input.addEventListener('change', (e) => {
+      const d = state.days.find(d => d.key === input.dataset.day);
+      const field = input.dataset.edit;
+      d[field] = field === 'saida' ? input.value : Number(input.value);
+      recalcHorarios(d);
+      renderWeek();
+    });
+  });
+  div.querySelectorAll('[data-action="remove-parada"]').forEach(btn => {
+    btn.addEventListener('click', () => removeParadaFromDay(btn.dataset.day, btn.dataset.pid));
+  });
+  div.querySelectorAll('[data-action="open-maps"]').forEach(btn => {
+    btn.addEventListener('click', () => openMaps(btn.dataset.day));
+  });
+  div.querySelectorAll('[data-action="confirm-rota"]').forEach(btn => {
+    btn.addEventListener('click', () => openConfirmModal(btn.dataset.day));
+  });
+  div.querySelectorAll('[data-action="send-now"]').forEach(btn => {
+    btn.addEventListener('click', () => openSendOnlyModal(btn.dataset.day));
+  });
+  return div;
+}
+
+// ==================== ACTIONS ====================
+function handleDropOnDay(processId, dayKey) {
+  const cityKey = findCityKey(processId);
+  if (!cityKey) { toast('Processo não encontrado no pool', 'error'); return; }
+  const city = state.pool[cityKey];
+  const idx = city.processes.findIndex(p => p.id === processId);
+  const proc = city.processes.splice(idx, 1)[0];
+  proc.cidade = city.name;
+  const day = state.days.find(d => d.key === dayKey);
+  day.paradas.push(proc);
+  day.status = 'draft';
+  state.expandedDay = dayKey;
+  recalcHorarios(day);
+  toast(`Processo adicionado a ${day.label}`, 'success');
+  renderPool();
+  renderWeek();
+}
+
+function removeParadaFromDay(dayKey, processId) {
+  const day = state.days.find(d => d.key === dayKey);
+  const idx = day.paradas.findIndex(p => p.id === processId);
+  if (idx === -1) return;
+  const proc = day.paradas.splice(idx, 1)[0];
+  // find original city
+  const cityKey = Object.keys(initialPool).find(k => initialPool[k].processes.some(p => p.id === processId));
+  if (cityKey) state.pool[cityKey].processes.push(proc);
+  if (day.paradas.length === 0) day.status = 'empty';
+  toast(`Processo devolvido ao pool`, 'info');
+  renderPool();
+  renderWeek();
+}
+
+function addCityToNextEmptyDay(cityKey) {
+  const city = state.pool[cityKey];
+  if (!city.processes.length) { toast(`${city.name} não tem processos no pool`, 'info'); return; }
+  const emptyDay = state.days.find(d => d.paradas.length === 0);
+  if (!emptyDay) { toast('Todos os dias da semana já têm rota — adicione manualmente.', 'error'); return; }
+  // Move all city processes to emptyDay
+  const moved = city.processes.length;
+  city.processes.forEach(p => { p.cidade = city.name; emptyDay.paradas.push(p); });
+  city.processes = [];
+  emptyDay.status = 'draft';
+  state.expandedDay = emptyDay.key;
+  recalcHorarios(emptyDay);
+  toast(`${moved} processos de ${city.name} → ${emptyDay.label}`, 'success');
+  renderPool();
+  renderWeek();
+}
+
+function openMaps(dayKey) {
+  const day = state.days.find(d => d.key === dayKey);
+  const partida = encodeURIComponent('Condominio Golf Village, São Paulo');
+  const waypoints = day.paradas.map(p => encodeURIComponent(p.endereco)).join('|');
+  const url = `https://www.google.com/maps/dir/?api=1&origin=${partida}&waypoints=${waypoints}`;
+  window.open(url, '_blank');
+}
+
+// ==================== CONFIRM + ENVIO MASSA ====================
+function openConfirmModal(dayKey) {
+  state.modalDayKey = dayKey;
+  const day = state.days.find(d => d.key === dayKey);
+  $('#modal-title').textContent = `Confirmar rota de ${day.label} · ${day.date}`;
+  $('#modal-subtitle').textContent = `${day.paradas.length} perícias agendadas · saída ${day.saida}`;
+  $('#modal-defer-btn').style.display = '';
+  const list = $('#modal-paradas-list');
+  list.innerHTML = '';
+  day.paradas.forEach(p => {
+    const sampleEmails = `adv-autor@${p.empresa.toLowerCase().split(' ')[0]}.adv.br, adv-reu@${p.empresa.toLowerCase().split(' ')[0]}.com.br, rh@${p.empresa.toLowerCase().split(' ')[0]}.com.br`;
+    const row = document.createElement('div');
+    row.className = 'border border-[#e0bfb5]/30 rounded-lg p-4';
+    row.innerHTML = html(`
+      <div class="flex items-start gap-3">
+        <input type="checkbox" checked data-email-pid="${p.id}" class="mt-1 w-4 h-4 accent-[#a63500]">
+        <div class="flex-1">
+          <div class="font-bold text-sm font-headline">${p.hora_inicio} · ${p.cnj.split('.')[0]} · ${p.empresa}</div>
+          <div class="text-xs text-[#59413a] mt-0.5">${p.endereco}</div>
+          <div class="text-[11px] text-[#59413a] mt-2">
+            <span class="font-semibold uppercase tracking-wider text-[10px]">Destinatários:</span>
+            <span class="text-[#191c1d]">${sampleEmails}</span>
+          </div>
+        </div>
+      </div>
+    `);
+    list.appendChild(row);
+  });
+  // bind checkbox count update
+  list.querySelectorAll('[data-email-pid]').forEach(cb => {
+    cb.addEventListener('change', updateModalCount);
+  });
+  updateModalCount();
+  $('#modal-envio').classList.remove('hidden');
+}
+
+function updateModalCount() {
+  const count = $('#modal-paradas-list').querySelectorAll('[data-email-pid]:checked').length;
+  $('#modal-send-text').textContent = `Confirmar e enviar ${count} agora`;
+}
+
+function closeModal() {
+  $('#modal-envio').classList.add('hidden');
+  state.modalDayKey = null;
+}
+
+function confirmAndSend() {
+  const day = state.days.find(d => d.key === state.modalDayKey);
+  const sent = $('#modal-paradas-list').querySelectorAll('[data-email-pid]:checked').length;
+  const previouslyConfirmed = day.status === 'confirmada';
+  day.status = 'confirmada';
+  day.emailsPending = 0;
+  pushDayToSavedRoutes(day);
+  closeModal();
+  if (previouslyConfirmed) {
+    toast(`✓ ${sent} e-mails enviados pra ${day.label}`, 'success');
+  } else {
+    toast(`✓ Rota de ${day.label} confirmada · ${sent} e-mails enviados · ${day.paradas.length} perícias em fase 'pericia'`, 'success');
+  }
+  renderWeek();
+}
+
+function confirmAndDefer() {
+  const day = state.days.find(d => d.key === state.modalDayKey);
+  const pending = $('#modal-paradas-list').querySelectorAll('[data-email-pid]:checked').length;
+  day.status = 'confirmada';
+  day.emailsPending = pending;
+  pushDayToSavedRoutes(day);
+  closeModal();
+  toast(`✓ Rota de ${day.label} confirmada · ${pending} e-mails pendentes · perícias em fase 'pericia'`, 'info');
+  renderWeek();
+}
+
+function pushDayToSavedRoutes(day) {
+  const cidades = [...new Set(day.paradas.map(p => p.cidade))];
+  const data = {
+    id: 'sr_' + day.key,
+    dayKey: day.key,
+    label: `Rota ${day.label} ${day.date.split('/').slice(0,2).join('/')}`,
+    date: day.date,
+    status: day.emailsPending > 0 ? 'planejada' : 'confirmada',
+    createdAt: new Date().toLocaleDateString('pt-BR'),
+    paradas: day.paradas.map(p => ({...p})),
+  };
+  const existing = state.savedRoutes.findIndex(r => r.id === data.id);
+  if (existing >= 0) state.savedRoutes[existing] = data;
+  else state.savedRoutes.unshift(data);
+}
+
+function openSendOnlyModal(dayKey) {
+  // Reabre modal pra dia já confirmado, só pra enviar e-mails pendentes
+  state.modalDayKey = dayKey;
+  const day = state.days.find(d => d.key === dayKey);
+  $('#modal-title').textContent = `Enviar e-mails pendentes · ${day.label}`;
+  $('#modal-subtitle').textContent = `${day.emailsPending} e-mails ainda não enviados · rota já está confirmada`;
+  const list = $('#modal-paradas-list');
+  list.innerHTML = '';
+  day.paradas.forEach(p => {
+    const sampleEmails = `adv-autor@${p.empresa.toLowerCase().split(' ')[0]}.adv.br, adv-reu@${p.empresa.toLowerCase().split(' ')[0]}.com.br, rh@${p.empresa.toLowerCase().split(' ')[0]}.com.br`;
+    const row = document.createElement('div');
+    row.className = 'border border-[#e0bfb5]/30 rounded-lg p-4';
+    row.innerHTML = html(`
+      <div class="flex items-start gap-3">
+        <input type="checkbox" checked data-email-pid="${p.id}" class="mt-1 w-4 h-4 accent-[#a63500]">
+        <div class="flex-1">
+          <div class="font-bold text-sm font-headline">${p.hora_inicio} · ${p.cnj.split('.')[0]} · ${p.empresa}</div>
+          <div class="text-xs text-[#59413a] mt-0.5">${p.endereco}</div>
+          <div class="text-[11px] text-[#59413a] mt-2">
+            <span class="font-semibold uppercase tracking-wider text-[10px]">Destinatários:</span>
+            <span class="text-[#191c1d]">${sampleEmails}</span>
+          </div>
+        </div>
+      </div>
+    `);
+    list.appendChild(row);
+  });
+  list.querySelectorAll('[data-email-pid]').forEach(cb => cb.addEventListener('change', updateModalCount));
+  // Hide the "depois" button — rota já está confirmada, só falta enviar
+  $('#modal-defer-btn').style.display = 'none';
+  updateModalCount();
+  $('#modal-envio').classList.remove('hidden');
+}
+
+// ==================== TOAST ====================
+function toast(msg, type = 'info') {
+  const colors = { success: 'bg-green-600', error: 'bg-[#ba1a1a]', info: 'bg-[#191c1d]' };
+  const t = document.createElement('div');
+  t.className = `toast-enter ${colors[type]} text-white px-4 py-3 rounded-lg ambient-shadow text-sm max-w-md`;
+  t.textContent = msg;
+  $('#toast-container').appendChild(t);
+  setTimeout(() => t.remove(), 4500);
+}
+
+// ==================== TABS + ROTAS SALVAS ====================
+function switchTab(name) {
+  state.activeTab = name;
+  $('#tab-planejar').classList.toggle('hidden', name !== 'planejar');
+  $('#tab-salvas').classList.toggle('hidden', name !== 'salvas');
+  const baseClass = 'px-6 py-3 flex items-center gap-2 font-headline text-sm';
+  const activeClass  = 'text-[#a63500] font-bold border-b-2 border-[#a63500]';
+  const inactiveClass = 'text-[#59413a] font-medium hover:text-[#191c1d]';
+  $('#tab-btn-planejar').className = baseClass + ' ' + (name === 'planejar' ? activeClass : inactiveClass);
+  $('#tab-btn-salvas').className   = baseClass + ' ' + (name === 'salvas'   ? activeClass : inactiveClass);
+  if (name === 'salvas') renderSavedRoutes();
+}
+
+function renderSavedRoutes() {
+  const list = $('#saved-routes-list');
+  const details = $('#saved-route-details');
+  $('#saved-count').textContent = `${state.savedRoutes.length} rota${state.savedRoutes.length === 1 ? '' : 's'}`;
+
+  if (state.savedRoutes.length === 0) {
+    list.innerHTML = '<div class="px-6 py-12 text-center text-[#59413a] text-sm">Nenhuma rota salva ainda. Confirme uma rota em "Planejar Semana" pra aparecer aqui.</div>';
+    details.innerHTML = '';
+    return;
+  }
+
+  // ─── Lista (tabela) ───
+  let listHTML = '<table class="w-full"><thead class="bg-[#f3f4f5]"><tr class="text-left text-[10px] font-black uppercase tracking-wider text-[#59413a]">'
+    + '<th class="py-3 px-6">Nome</th><th class="py-3 px-4">Data</th><th class="py-3 px-4">Paradas</th>'
+    + '<th class="py-3 px-4">Cidades</th><th class="py-3 px-4">Status</th><th class="py-3 px-6 text-right">Ações</th>'
+    + '</tr></thead><tbody class="divide-y divide-[#edeeef]/60">';
+
+  for (const r of state.savedRoutes) {
+    const isSelected = state.selectedSavedRoute === r.id;
+    const cidades = [...new Set(r.paradas.map(p => p.cidade))].slice(0,3).join(', ');
+    const statusClass =
+      r.status === 'concluida'  ? 'bg-green-100 text-green-700' :
+      r.status === 'cancelada'  ? 'bg-red-50 text-red-700' :
+      r.status === 'planejada'  ? 'bg-amber-100 text-amber-800' :
+      r.status === 'confirmada' ? 'bg-green-100 text-green-700' :
+                                  'bg-[#edeeef] text-[#59413a]';
+    listHTML += `
+      <tr class="${isSelected ? 'bg-[#a63500]/5' : 'hover:bg-[#f3f4f5]/50'} cursor-pointer transition" data-route-id="${r.id}">
+        <td class="py-4 px-6"><div class="flex items-center gap-2"><span class="material-symbols-outlined text-[#a63500] text-base">route</span><span class="font-bold font-headline text-sm">${r.label}</span></div></td>
+        <td class="py-4 px-4 text-sm">${r.date}</td>
+        <td class="py-4 px-4 text-sm font-semibold">${r.paradas.length}</td>
+        <td class="py-4 px-4 text-xs text-[#59413a]">${cidades}</td>
+        <td class="py-4 px-4"><span class="text-[10px] font-bold uppercase tracking-widest ${statusClass} px-2 py-0.5 rounded">${r.status}</span></td>
+        <td class="py-4 px-6 text-right whitespace-nowrap">
+          <button class="p-1.5 hover:bg-[#edeeef] rounded transition" title="Ver detalhes" data-act="select" data-route-id="${r.id}"><span class="material-symbols-outlined text-base text-[#59413a]">visibility</span></button>
+          <button class="p-1.5 hover:bg-[#edeeef] rounded transition" title="Editar" data-act="edit" data-route-id="${r.id}"><span class="material-symbols-outlined text-base text-[#59413a]">edit</span></button>
+          <button class="p-1.5 hover:bg-[#edeeef] rounded transition" title="Duplicar pra outra data" data-act="dup" data-route-id="${r.id}"><span class="material-symbols-outlined text-base text-[#59413a]">content_copy</span></button>
+        </td>
+      </tr>`;
+  }
+  listHTML += '</tbody></table>';
+  list.innerHTML = listHTML;
+
+  list.querySelectorAll('[data-route-id]').forEach(el => {
+    el.addEventListener('click', (e) => {
+      const act = e.target.closest('[data-act]')?.dataset.act;
+      const id = (e.target.closest('[data-route-id]')).dataset.routeId;
+      if (act === 'edit')  return editSavedRoute(id);
+      if (act === 'dup')   return duplicateSavedRoute(id);
+      // 'select' or row click
+      state.selectedSavedRoute = id;
+      renderSavedRoutes();
+    });
+  });
+
+  // ─── Detalhes ───
+  if (!state.selectedSavedRoute) {
+    details.innerHTML = '<div class="bg-white ambient-shadow rounded-xl p-12 text-center text-[#59413a]">Selecione uma rota acima pra ver os detalhes.</div>';
+    return;
+  }
+  const route = state.savedRoutes.find(r => r.id === state.selectedSavedRoute);
+  if (!route) { details.innerHTML = ''; return; }
+
+  const numCidades = [...new Set(route.paradas.map(p => p.cidade))].length;
+  const ultima = route.paradas[route.paradas.length-1]?.hora_inicio || '—';
+  const saida = route.paradas[0]?.hora_inicio || '—';
+
+  let detailsHTML = `
+    <div class="bg-white ambient-shadow rounded-xl p-6">
+      <div class="flex items-start justify-between mb-5">
+        <div>
+          <h3 class="text-xl font-bold font-headline">Detalhes: ${route.label}</h3>
+          <p class="text-sm text-[#59413a] mt-1">Status: <span class="font-semibold capitalize">${route.status}</span> · Criado em ${route.createdAt} · Data execução ${route.date}</p>
+        </div>
+        <div class="flex gap-2">
+          <button data-act="edit" data-route-id="${route.id}" class="px-4 py-2 border-2 border-[#a63500]/30 text-[#a63500] font-bold rounded-lg hover:bg-[#a63500]/5 transition flex items-center gap-2 text-sm">
+            <span class="material-symbols-outlined text-base">edit</span>Editar Rota
+          </button>
+          <button data-act="dup" data-route-id="${route.id}" class="px-4 py-2 border-2 border-[#a63500]/30 text-[#a63500] font-bold rounded-lg hover:bg-[#a63500]/5 transition flex items-center gap-2 text-sm">
+            <span class="material-symbols-outlined text-base">content_copy</span>Duplicar pra outra data
+          </button>
+        </div>
+      </div>
+
+      <!-- Resumo em chips horizontais -->
+      <div class="flex items-center gap-5 px-5 py-3 bg-[#f3f4f5] rounded-lg mb-5 flex-wrap">
+        <div class="flex items-baseline gap-1.5">
+          <span class="text-2xl font-bold font-headline">${route.paradas.length}</span>
+          <span class="text-[10px] uppercase tracking-widest text-[#59413a] font-semibold">paradas</span>
+        </div>
+        <div class="w-px h-6 bg-[#e0bfb5]/40"></div>
+        <div class="flex items-baseline gap-1.5">
+          <span class="text-2xl font-bold font-headline">${numCidades}</span>
+          <span class="text-[10px] uppercase tracking-widest text-[#59413a] font-semibold">cidade${numCidades===1?'':'s'}</span>
+        </div>
+        <div class="w-px h-6 bg-[#e0bfb5]/40"></div>
+        <div class="flex items-baseline gap-1.5">
+          <span class="text-[10px] uppercase tracking-widest text-[#59413a] font-semibold">saída</span>
+          <span class="text-lg font-bold font-headline">${saida}</span>
+        </div>
+        <div class="w-px h-6 bg-[#e0bfb5]/40"></div>
+        <div class="flex items-baseline gap-1.5">
+          <span class="text-[10px] uppercase tracking-widest text-[#59413a] font-semibold">última</span>
+          <span class="text-lg font-bold font-headline">${ultima}</span>
+        </div>
+      </div>
+
+      <!-- Paradas (timeline horizontal: número + hora + info) -->
+      <h4 class="text-[10px] font-bold uppercase tracking-widest text-[#59413a] mb-3">Paradas</h4>
+      <div class="space-y-1 mb-5">`;
+  route.paradas.forEach((p, i) => {
+    detailsHTML += `
+        <div class="flex items-center gap-4 px-3 py-2.5 hover:bg-[#f3f4f5]/60 rounded-lg transition">
+          <div class="flex-shrink-0 w-8 h-8 bg-[#a63500] text-white rounded-full flex items-center justify-center font-bold text-sm font-headline">${i + 1}</div>
+          <div class="text-base font-bold font-headline text-[#a63500] whitespace-nowrap w-14">${p.hora_inicio}</div>
+          <div class="flex-1 min-w-0 border-l border-[#edeeef] pl-4">
+            <div class="font-bold text-sm font-headline">${p.cnj.split('.')[0]} · ${p.empresa}</div>
+            <div class="text-xs text-[#59413a] flex items-center gap-1 mt-0.5">
+              <span class="material-symbols-outlined text-[12px]">location_on</span>${p.endereco}
+            </div>
+          </div>
+        </div>`;
+  });
+  detailsHTML += `
+      </div>
+
+      <button data-act="maps" data-route-id="${route.id}" class="w-full primary-gradient text-white py-3 rounded-xl font-bold flex items-center justify-center gap-2 ambient-shadow active:scale-[0.99] transition text-sm">
+        <span class="material-symbols-outlined text-base">map</span>Abrir no Google Maps
+      </button>
+    </div>`;
+  details.innerHTML = detailsHTML;
+
+  details.querySelectorAll('[data-act]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.routeId;
+      if (btn.dataset.act === 'edit')  editSavedRoute(id);
+      if (btn.dataset.act === 'dup')   duplicateSavedRoute(id);
+      if (btn.dataset.act === 'maps')  openMapsSaved(id);
+    });
+  });
+}
+
+function editSavedRoute(routeId) {
+  const r = state.savedRoutes.find(r => r.id === routeId);
+  if (r && r.dayKey) {
+    state.expandedDay = r.dayKey;
+    switchTab('planejar');
+    toast(`Editando ${r.label} em "Planejar Semana"`, 'info');
+  } else {
+    toast(`Rota histórica — em produção abriria pra clonar/editar (mock)`, 'info');
+  }
+}
+
+function duplicateSavedRoute(routeId) {
+  const date = prompt('Duplicar pra qual data? (DD/MM/AAAA)');
+  if (!date) return;
+  const original = state.savedRoutes.find(r => r.id === routeId);
+  if (!original) return;
+  const novo = {
+    id: 'sr_dup_' + Date.now(),
+    dayKey: null,
+    label: `${original.label} (cópia)`,
+    date,
+    status: 'draft',
+    createdAt: new Date().toLocaleDateString('pt-BR'),
+    paradas: original.paradas.map(p => ({...p})),
+  };
+  state.savedRoutes.unshift(novo);
+  state.selectedSavedRoute = novo.id;
+  toast(`Rota duplicada para ${date}`, 'success');
+  renderSavedRoutes();
+}
+
+function openMapsSaved(routeId) {
+  const r = state.savedRoutes.find(r => r.id === routeId);
+  if (!r) return;
+  const partida = encodeURIComponent('Condominio Golf Village, São Paulo');
+  const waypoints = r.paradas.map(p => encodeURIComponent(p.endereco)).join('|');
+  window.open(`https://www.google.com/maps/dir/?api=1&origin=${partida}&waypoints=${waypoints}`, '_blank');
+}
+
+// ==================== INIT ====================
+renderPool();
+renderWeek();
+toast('Mockup interativo. Arraste processos da esquerda pros dias →', 'info');
+</script>
+</body>
+</html>

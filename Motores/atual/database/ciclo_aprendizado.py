@@ -25,20 +25,21 @@ _PROJECT_ROOT = _SCRIPT_DIR.parent.parent.parent
 _TXT_DIR = _EXTRATOR_DIR / "Dados" / "txt"
 _RESULTS_PATH = _EXTRATOR_DIR / "Dados" / "json" / "results.json"
 
-sys.path.insert(0, str(_SCRIPT_DIR))
-sys.path.insert(0, str(_EXTRATOR_DIR))
 
-from learning_loop import (
+from extrator.learning_loop import (
     detect_corrections,
+    detect_corrections_all,
     generate_pattern_for_correction,
     validate_pattern,
     COMPARE_FIELDS,
+    COMPARE_FIELDS_EXTRACAO,
+    COMPARE_FIELDS_HONORARIOS,
     _normalize,
     _normalize_cargo,
     _normalize_date,
     _parse_agents_set,
 )
-from trt_profiler import extract_trt_code, load_profile, save_profile
+from extrator.trt_profiler import extract_trt_code, load_profile, save_profile
 
 
 # ============================================================
@@ -59,8 +60,8 @@ def detectar_novas_correcoes(results_data, supabase_processos, correcoes_existen
     if correcoes_existentes is None:
         correcoes_existentes = set()
 
-    # Usar detect_corrections do learning_loop (ja implementado)
-    todas = detect_corrections(results_data, supabase_processos)
+    # Usar detect_corrections_all para cobrir TODAS as fases (extração + honorários + quesitos)
+    todas = detect_corrections_all(results_data, supabase_processos)
 
     # Filtrar ja registradas
     novas = []
@@ -110,6 +111,70 @@ def aprender_correcao(correcao, pdf_text, outros_textos=None):
 # ETAPA 3: APLICAR
 # ============================================================
 
+def _apply_vara_override(trt_code, vara, campo, pattern, validation_rate):
+    """Verifica se deve criar override por Vara e aplica se threshold atingido."""
+    try:
+        from database.supabase_client import _get
+        from extrator.trt_profiler import normalizar_vara
+
+        vara_key = normalizar_vara(vara)
+
+        # Contar correções para esta Vara + campo
+        import urllib.parse as _urlparse
+        corrections = _get(
+            f"extraction_corrections?trt_code=eq.{trt_code}"
+            f"&vara=eq.{_urlparse.quote(vara_key)}&campo=eq.{campo}&select=id"
+        ) or []
+        count = len(corrections)
+
+        # Contar total de processos desta Vara
+        total = _get(
+            f"processos?vara=ilike.*{_urlparse.quote(vara_key[:10])}*&regiao_trt=eq.{trt_code}&select=id"
+        ) or []
+        total_procs = len(total)
+
+        # Threshold: 3+ correções E error rate > 10%
+        if count < 3:
+            return
+        if total_procs >= 5 and count / total_procs < 0.10:
+            return
+
+        # Criar/atualizar override no profile
+        profile = load_profile(trt_code) or {"trt": trt_code}
+        vara_overrides = profile.setdefault("vara_overrides", {})
+        vara_data = vara_overrides.setdefault(vara_key, {
+            "confidence": 0.0,
+            "samples": 0,
+            "corrections": 0,
+            "overrides": {},
+            "auto_generated": True,
+        })
+
+        # Adicionar context pattern
+        context_patterns = profile.setdefault("context_patterns", {})
+        campo_patterns = context_patterns.setdefault(campo, [])
+
+        # Evitar duplicatas
+        existing = {p.get("pattern") for p in campo_patterns}
+        if pattern not in existing:
+            campo_patterns.append({
+                "pattern": pattern,
+                "context": {"vara": vara_key},
+                "validation_rate": round(validation_rate, 2),
+                "learned_at": datetime.now().strftime("%Y-%m-%d"),
+            })
+
+        vara_data["corrections"] = count
+        vara_data["samples"] = total_procs
+        vara_data["confidence"] = round(1 - (count / max(total_procs, 1)), 2)
+
+        save_profile(trt_code, profile)
+        print(f"    [VARA] Override criado: {vara_key}/{campo} (rate={validation_rate:.0%}, {count} correções)")
+
+    except Exception as e:
+        print(f"    [VARA] Erro ao criar override: {e}")
+
+
 def aplicar_ao_profile(trt_code, campo, pattern, source, validation_rate):
     """Adiciona um pattern aprendido ao TRT Profile."""
     profile = load_profile(trt_code) or {
@@ -158,7 +223,9 @@ def calcular_metricas(results_data, supabase_processos):
     sup_idx = {p.get("numero_processo", ""): p for p in supabase_processos if p.get("numero_processo")}
 
     metricas = {}
-    for field_key, (ext_key, sup_key) in COMPARE_FIELDS.items():
+    # Usar todos os campos (extração + honorários)
+    all_fields = {**COMPARE_FIELDS_EXTRACAO, **COMPARE_FIELDS_HONORARIOS}
+    for field_key, (ext_key, sup_key) in all_fields.items():
         total = 0
         acertos = 0
 
@@ -213,9 +280,9 @@ def ciclo_diario(dry_run=False):
         results = json.load(f)
 
     try:
-        from supabase_client import get_all_processos, get_corrections, save_extraction_correction
-        from supabase_client import mark_correction_applied, mark_as_example
-        from supabase_client import get_trt_profile, upsert_trt_profile
+        from database.supabase_client import get_all_processos, get_corrections, save_extraction_correction
+        from database.supabase_client import mark_correction_applied, mark_as_example
+        from database.supabase_client import get_trt_profile, upsert_trt_profile
     except ImportError:
         print("ERRO: supabase_client nao encontrado")
         return
@@ -269,7 +336,9 @@ def ciclo_diario(dry_run=False):
             pdf_text = pdf_texts.get(corr["numero_processo"], "")
             resultado = aprender_correcao(corr, pdf_text, outros_textos)
 
-            # Gravar correcao no Supabase
+            # Gravar correcao no Supabase COM contexto (vara + juiz)
+            _vara = corr.get("vara", "")
+            _juiz = corr.get("juiz", "")
             save_extraction_correction(
                 numero_processo=corr["numero_processo"],
                 trt_code=trt_code,
@@ -277,15 +346,23 @@ def ciclo_diario(dry_run=False):
                 valor_extraido=corr["valor_extraido"],
                 valor_corrigido=corr["valor_corrigido"],
                 pattern_gerado=resultado.get("pattern"),
+                vara=_vara,
+                juiz=_juiz,
             )
 
             if resultado["tier"] == "regex":
-                # Tier 1: aplicar regex ao profile
+                # Tier 1: aplicar regex ao profile (nível TRT)
                 aplicar_ao_profile(
                     trt_code, corr["campo"],
                     resultado["pattern"], corr["numero_processo"],
                     resultado["validation_rate"]
                 )
+                # Auto-learning: se tem vara, verificar se deve criar override
+                if _vara:
+                    _apply_vara_override(
+                        trt_code, _vara, corr["campo"],
+                        resultado["pattern"], resultado["validation_rate"]
+                    )
                 total_patterns += 1
                 print(f"    [REGEX] {corr['campo']}: rate={resultado['validation_rate']:.0%}")
             else:

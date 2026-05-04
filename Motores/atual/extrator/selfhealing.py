@@ -13,6 +13,7 @@ Uso:
 """
 
 import json
+import logging
 import os
 import re
 import sys
@@ -21,6 +22,13 @@ from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
+# Pacote `smartflow` instalado em editable mode (pip install -e .)
+try:
+    from config import get_logger
+    log = get_logger("selfhealing")
+except ImportError:
+    log = logging.getLogger("smartflow.selfhealing")
+
 # ── Paths ──
 _SCRIPT_DIR = Path(__file__).resolve().parent
 _PROJECT_ROOT = _SCRIPT_DIR.parent.parent.parent  # SmartFlow - Claude Code/
@@ -28,9 +36,7 @@ _DADOS_DIR = _PROJECT_ROOT / 'Dados'
 _QUALITY_DIR = _DADOS_DIR / 'quality'
 _RESULTS_PATH = _DADOS_DIR / 'json' / 'results.json'
 
-# Adicionar database ao path para importar supabase_client
-sys.path.insert(0, str(_SCRIPT_DIR.parent / 'database'))
-from supabase_client import get_all_processos, get_processo
+from database.supabase_client import get_all_processos, get_processo
 
 
 # ============================================================
@@ -90,14 +96,41 @@ def _parse_agents(agent_str):
 # ============================================================
 
 # Campos a comparar: (nome_extrator, nome_supabase)
+# Expandido de 7 → 18 campos (2026-04-07): inclui todos os campos
+# que existem diretamente na tabela `processos` do Supabase.
+#
+# Campos em tabelas satélites (NÃO comparados aqui — precisam join):
+#   - reclamada / cnpj           → tabela `empresas` + junction
+#   - assistentes_tecnicos       → tabela `assistentes_tecnicos`
+#   - advogados                  → tabela `advogados`
+#   - quesitos                   → tabela `quesitos` (processo_id)
+#   - honorarios                 → tabela `honorarios` (processo_id)
 COMPARE_FIELDS = {
-    'cargo':          ('Cargo', 'cargo'),
-    'insalubridade':  ('Insalubridade', 'insalubridade'),
-    'periculosidade': ('Periculosidade', 'periculosidade'),
-    'cidade':         ('Cidade', 'cidade'),
-    'endereco':       ('Endereço para Perícia', 'endereco_pericia'),
-    'data_admissao':  ('Data de Admissão', 'data_admissao'),
-    'data_demissao':  ('Data de Demissão', 'data_demissao'),
+    # — Identificação
+    'numero':          ('Número do Processo', 'numero_processo'),
+    'vara':            ('Vara', 'vara'),
+    'juiz':            ('Juiz', 'juiz'),
+    'data_autuacao':   ('Data de Autuação', 'data_autuacao'),
+    # — Partes (reclamante direto; reclamada vai para empresas)
+    'reclamante':      ('Reclamante', 'reclamante_nome'),
+    # — Vínculo trabalhista
+    'cargo':           ('Cargo', 'cargo'),
+    'cargo_2':         ('Cargo 2', 'cargo_2'),
+    'cargo_3':         ('Cargo 3', 'cargo_3'),
+    'data_admissao':   ('Data de Admissão', 'data_admissao'),
+    'data_demissao':   ('Data de Demissão', 'data_demissao'),
+    # — Localização
+    'cidade':          ('Cidade', 'cidade'),
+    'endereco':        ('Endereço para Perícia', 'endereco_pericia'),
+    # — Objeto da perícia
+    'pedido':          ('Pedido (Ata de Audiência)', 'pedido'),
+    'insalubridade':   ('Insalubridade', 'insalubridade'),
+    'periculosidade':  ('Periculosidade', 'periculosidade'),
+    'valor_causa':     ('Valor da Causa', 'valor_causa'),
+    # — Audiência
+    'data_audiencia':  ('Data da Audiência de Instrução', 'data_audiencia_instrucao'),
+    # — Contatos
+    'emails':          ('Emails', 'emails'),
 }
 
 
@@ -116,6 +149,45 @@ def _normalize_date(d):
     if m:
         return f"{m.group(3)}-{m.group(2)}-{m.group(1)}"
     return d
+
+
+def _normalize_valor_causa(v):
+    """Normaliza valor da causa para comparação: extrai apenas dígitos e ponto decimal.
+
+    Aceita: "R$ 58.000,00", "58000.00", "58000", "R$58000,00".
+    Retorna: float ou None.
+    """
+    if v is None or v == '':
+        return None
+    s = str(v).strip()
+    # Remove símbolos de moeda e espaços
+    s = re.sub(r'[R$\s]', '', s)
+    if not s:
+        return None
+    # Formato brasileiro: "58.000,00" → "58000.00"
+    if ',' in s and '.' in s:
+        # Ponto é separador de milhares, vírgula é decimal
+        s = s.replace('.', '').replace(',', '.')
+    elif ',' in s:
+        s = s.replace(',', '.')
+    try:
+        return round(float(s), 2)
+    except (ValueError, TypeError):
+        return None
+
+
+def _normalize_emails(e):
+    """Normaliza lista de emails para comparação como conjunto.
+
+    Aceita: "a@x.com; b@y.com", "a@x.com, b@y.com", "a@x.com".
+    Retorna: set[str] em lowercase.
+    """
+    if not e:
+        return set()
+    s = str(e).strip()
+    # Split por ; , ou whitespace
+    emails = re.split(r'[;,\s]+', s)
+    return {em.lower().strip() for em in emails if '@' in em}
 
 
 def _normalize_endereco(e):
@@ -156,7 +228,7 @@ def compare_field(ext_val, sup_val, field_key):
         return 'missing', None  # Supabase tem, extrator não
 
     # Comparação especial para datas (formato DD/MM/YYYY vs YYYY-MM-DD)
-    if field_key in ('data_admissao', 'data_demissao'):
+    if field_key in ('data_admissao', 'data_demissao', 'data_autuacao', 'data_audiencia'):
         ext_date = _normalize_date(ext_val)
         sup_date = _normalize_date(sup_val)
         if ext_date == sup_date:
@@ -164,6 +236,62 @@ def compare_field(ext_val, sup_val, field_key):
         if ext_date and sup_date:
             return 'error', None
         return 'missing' if not ext_date else 'extra', None
+
+    # Comparação especial para valor_causa (normalizar moeda)
+    if field_key == 'valor_causa':
+        ext_v = _normalize_valor_causa(ext_val)
+        sup_v = _normalize_valor_causa(sup_val)
+        if ext_v is None and sup_v is None:
+            return 'both_empty', None
+        if ext_v is None:
+            return 'missing', None
+        if sup_v is None:
+            return 'extra', None
+        # Tolerância de 1 centavo para diferenças de arredondamento
+        if abs(ext_v - sup_v) < 0.01:
+            return 'match', None
+        return 'error', {'extrator': ext_v, 'supabase': sup_v}
+
+    # Comparação especial para emails (como conjunto, ordem não importa)
+    if field_key == 'emails':
+        ext_set = _normalize_emails(ext_val)
+        sup_set = _normalize_emails(sup_val)
+        if not ext_set and not sup_set:
+            return 'both_empty', None
+        if not ext_set:
+            return 'missing', None
+        if not sup_set:
+            return 'extra', None
+        if ext_set == sup_set:
+            return 'match', None
+        overlap = ext_set & sup_set
+        if overlap:
+            return 'partial', {
+                'extrator_extra': ext_set - sup_set,
+                'supabase_extra': sup_set - ext_set,
+                'common': overlap,
+            }
+        return 'error', {'extrator': ext_set, 'supabase': sup_set}
+
+    # Comparação especial para número do processo (ignora formatação)
+    if field_key == 'numero':
+        ext_clean = re.sub(r'[^\d]', '', str(ext_val or ''))
+        sup_clean = re.sub(r'[^\d]', '', str(sup_val or ''))
+        return ('match', None) if ext_clean == sup_clean else ('error', None)
+
+    # Comparação especial para vara (normalização forte: "1ª VT" == "1a Vara")
+    if field_key == 'vara':
+        def _norm_vara(s):
+            s = _normalize_text(s)
+            s = re.sub(r'[ªa]\s*vara\s+do\s+trabalho', 'vt', s)
+            s = re.sub(r'[ªa]\s*vt', 'vt', s)
+            s = re.sub(r'vara\s+do\s+trabalho\s+de\s+', 'vt de ', s)
+            return s
+        if _norm_vara(ext_val) == _norm_vara(sup_val):
+            return 'match', None
+        if _norm_vara(ext_val) in _norm_vara(sup_val) or _norm_vara(sup_val) in _norm_vara(ext_val):
+            return 'partial', None
+        return 'error', None
 
     # Comparação especial para agentes (pipe/vírgula/e-separated)
     if field_key in ('insalubridade', 'periculosidade'):
@@ -427,6 +555,102 @@ def generate_suggestions(patterns):
 # HISTÓRICO
 # ============================================================
 
+def compute_vara_metrics(
+    results_data: list,
+    supabase_processos: list,
+    trt_code: str = '',
+) -> dict:
+    """Calcula acurácia por (Vara dentro de um TRT).
+
+    Agrupa processos por vara normalizada e calcula acurácia de cada campo.
+    Útil para detectar varas outliers (acurácia muito abaixo do TRT base).
+
+    Returns:
+        dict: {
+            'trt_code': 'TRT2',
+            'baseline': {campo: acuracia},   # acurácia média do TRT inteiro
+            'per_vara': {
+                'vara_key': {
+                    'samples': int,
+                    'acuracia': {campo: float},
+                    'outliers': [{campo, trt_baseline, vara_acc, delta}]
+                }
+            }
+        }
+    """
+    from extrator.trt_profiler import normalizar_vara, extract_trt_code
+
+    # Filtra por TRT se especificado
+    sup_by_num = {p['numero_processo']: p for p in supabase_processos}
+
+    # Agrupa processos por vara
+    varas_stats: dict = {}
+    baseline_stats: dict = {k: Counter() for k in COMPARE_FIELDS}
+
+    for r in results_data:
+        num = r.get('Número do Processo', '')
+        if trt_code and extract_trt_code(num) != trt_code:
+            continue
+        if num not in sup_by_num:
+            continue
+        sp = sup_by_num[num]
+        vara_raw = r.get('Vara', '') or sp.get('vara', '')
+        vara_key = normalizar_vara(vara_raw)
+        if vara_key == 'default':
+            continue
+
+        vara_entry = varas_stats.setdefault(vara_key, {
+            'samples': 0,
+            'stats': {k: Counter() for k in COMPARE_FIELDS},
+        })
+        vara_entry['samples'] += 1
+
+        for field_key, (ext_key, sup_key) in COMPARE_FIELDS.items():
+            status, _ = compare_field(r.get(ext_key, ''), sp.get(sup_key, ''), field_key)
+            vara_entry['stats'][field_key][status] += 1
+            baseline_stats[field_key][status] += 1
+
+    # Calcula acurácias
+    def _calc_acc(counter: Counter) -> float:
+        m = counter.get('match', 0)
+        comp = m + counter.get('partial', 0) + counter.get('error', 0) + counter.get('missing', 0)
+        return (m / comp) if comp > 0 else 0.0
+
+    baseline_acc = {k: _calc_acc(c) for k, c in baseline_stats.items()}
+
+    per_vara_result = {}
+    for vara_key, entry in varas_stats.items():
+        vara_acc = {k: _calc_acc(c) for k, c in entry['stats'].items()}
+        # Outliers: campo com acurácia 5pp+ abaixo do baseline do TRT
+        outliers = []
+        for field_key, acc in vara_acc.items():
+            base = baseline_acc.get(field_key, 0)
+            # Só conta outlier se o TRT baseline tem >90% (campo considerado "bom" no geral)
+            if base >= 0.90 and acc < base - 0.05 and entry['samples'] >= 3:
+                comp = sum(entry['stats'][field_key].get(x, 0)
+                           for x in ('match','partial','error','missing'))
+                if comp >= 3:
+                    outliers.append({
+                        'campo': field_key,
+                        'trt_baseline': round(base, 3),
+                        'vara_acc': round(acc, 3),
+                        'delta': round(acc - base, 3),
+                        'samples': comp,
+                    })
+
+        per_vara_result[vara_key] = {
+            'samples': entry['samples'],
+            'acuracia': {k: round(v, 3) for k, v in vara_acc.items()},
+            'outliers': outliers,
+        }
+
+    return {
+        'trt_code': trt_code or 'ALL',
+        'baseline': {k: round(v, 3) for k, v in baseline_acc.items()},
+        'per_vara': per_vara_result,
+    }
+
+
 def save_report(report):
     """Salva relatório e atualiza histórico de acurácia."""
     _QUALITY_DIR.mkdir(parents=True, exist_ok=True)
@@ -464,11 +688,172 @@ def save_report(report):
     return report_path
 
 
+# ============================================================
+# HONORÁRIOS — comparação da tabela satélite
+# ============================================================
+
+# Campos de honorarios: (nome_extrator, nome_supabase)
+COMPARE_FIELDS_HONORARIOS = {
+    'sentenca_encontrada':    ('Sentença Encontrada', None),  # só indicador
+    'data_sentenca':          ('Data da Sentença', 'data_sentenca'),
+    'valor_arbitrado':        ('Honorários', 'valor_arbitrado'),
+    'pagador':                ('Pagador Honorários', 'pagador'),
+    'resultado_pericia':      ('Resultado Perícia', 'resultado_pericia'),
+    'data_previsao_pagamento': ('Data Previsão Pagamento', 'data_previsao_pagamento'),
+}
+
+
+def _normalize_valor_honorario(v):
+    """Normaliza valor de honorário (float/str) para float."""
+    if v is None or v == '':
+        return None
+    if isinstance(v, (int, float)):
+        return round(float(v), 2)
+    s = str(v).strip()
+    s = re.sub(r'[R$\s]', '', s)
+    if not s:
+        return None
+    if ',' in s and '.' in s:
+        s = s.replace('.', '').replace(',', '.')
+    elif ',' in s:
+        s = s.replace(',', '.')
+    try:
+        return round(float(s), 2)
+    except (ValueError, TypeError):
+        return None
+
+
+def compare_honorario_field(ext_val, sup_val, field_key):
+    """Compara um campo de honorário extraído vs Supabase."""
+    # Normalização vazia
+    ext_empty = ext_val is None or ext_val == '' or ext_val is False
+    sup_empty = sup_val is None or sup_val == ''
+
+    if ext_empty and sup_empty:
+        return 'both_empty', None
+    if sup_empty:
+        return 'extra', None
+    if ext_empty:
+        return 'missing', None
+
+    if field_key == 'valor_arbitrado':
+        ext_v = _normalize_valor_honorario(ext_val)
+        sup_v = _normalize_valor_honorario(sup_val)
+        if ext_v is None and sup_v is None:
+            return 'both_empty', None
+        if ext_v is None:
+            return 'missing', None
+        if sup_v is None:
+            return 'extra', None
+        if abs(ext_v - sup_v) < 0.01:
+            return 'match', None
+        return 'error', {'extrator': ext_v, 'supabase': sup_v}
+
+    if field_key in ('data_sentenca', 'data_previsao_pagamento'):
+        ext_d = _normalize_date(ext_val)
+        sup_d = _normalize_date(sup_val)
+        if ext_d == sup_d:
+            return 'match', None
+        return 'error', {'extrator': ext_d, 'supabase': sup_d}
+
+    # pagador, resultado_pericia — comparação de string exata (case-insensitive)
+    ext_s = str(ext_val).strip().lower()
+    sup_s = str(sup_val).strip().lower()
+    if ext_s == sup_s:
+        return 'match', None
+    return 'error', {'extrator': ext_s, 'supabase': sup_s}
+
+
+def compare_honorarios(extracted_results, verbose=False):
+    """Compara honorários extraídos vs tabela `honorarios` do Supabase.
+
+    Processa apenas registros em que pelo menos um dos lados tem sentença.
+
+    Nota sobre maturidade (48h): esta função NÃO filtra por idade. Quem filtra
+    é `run_selfhealing(auto_mode=True, min_hours=48)` que remove processos
+    recentes ANTES de chamar esta função (feedback_selfhealing_48h — dá tempo
+    para o perito revisar o laudo antes do selfhealing apontar divergências).
+
+    Returns:
+        dict com métricas e lista de divergências.
+    """
+    try:
+        from database.supabase_client import _get, get_processo
+    except ImportError:
+        return {}
+
+    stats = {
+        'processos_avaliados': 0,
+        'com_sentenca_extrator': 0,
+        'com_sentenca_supabase': 0,
+        'divergencias': 0,
+        'match_total': 0,
+        'processos_sem_supabase': 0,
+    }
+    divergencias = []
+
+    for ext in extracted_results:
+        num = ext.get('Número do Processo', '')
+        if not num:
+            continue
+
+        if ext.get('Sentença Encontrada'):
+            stats['com_sentenca_extrator'] += 1
+
+        # Buscar processo no Supabase + honorario
+        try:
+            processo = get_processo(num)
+            if not processo:
+                stats['processos_sem_supabase'] += 1
+                continue
+            sup_hon = _get(f"honorarios?processo_id=eq.{processo['id']}")
+            sup_hon = sup_hon[0] if sup_hon else {}
+        except Exception:
+            continue
+
+        if sup_hon:
+            stats['com_sentenca_supabase'] += 1
+
+        # Só comparar se algum lado tem dado
+        if not ext.get('Sentença Encontrada') and not sup_hon:
+            continue
+
+        stats['processos_avaliados'] += 1
+
+        for field_key, (ext_key, sup_key) in COMPARE_FIELDS_HONORARIOS.items():
+            if sup_key is None:
+                continue  # campos só-indicadores
+            ext_val = ext.get(ext_key)
+            sup_val = sup_hon.get(sup_key) if sup_hon else None
+
+            status, details = compare_honorario_field(ext_val, sup_val, field_key)
+
+            if status == 'match':
+                stats['match_total'] += 1
+            elif status in ('error', 'missing'):
+                stats['divergencias'] += 1
+                div = {
+                    'processo': num,
+                    'campo': field_key,
+                    'extrator': ext_val,
+                    'supabase': sup_val,
+                    'tipo': status,
+                    'detalhes': details,
+                }
+                divergencias.append(div)
+                if verbose:
+                    print(f"  ⚠️  [{num[:20]}] honor.{field_key}: "
+                          f"{str(ext_val)[:30]!r} vs {str(sup_val)[:30]!r}")
+
+    stats['divergencias_list'] = divergencias
+    return stats
+
+
 def compare_advogados_assistentes(extracted_results, verbose=False):
     """Compara advogados/assistentes extraídos vs Supabase.
     Retorna métricas de cobertura."""
     try:
-        from supabase_client import _get
+        from database.supabase_client import _get
     except ImportError:
         return {}
 
@@ -642,6 +1027,17 @@ def run_selfhealing(extracted_results=None, dry_run=True, verbose=False,
     adv_stats = compare_advogados_assistentes(extracted_results, verbose=verbose)
     report['advogados_assistentes'] = adv_stats
 
+    # 7.5 Comparar honorários (tabela satélite)
+    print(f"\n💰 Comparando honorários (sentença + valor + pagador)...")
+    hon_stats = compare_honorarios(extracted_results, verbose=verbose)
+    report['honorarios'] = hon_stats
+    if hon_stats:
+        print(f"  Processos avaliados:        {hon_stats.get('processos_avaliados', 0)}")
+        print(f"  Sentenças no extrator:      {hon_stats.get('com_sentenca_extrator', 0)}")
+        print(f"  Sentenças no Supabase:      {hon_stats.get('com_sentenca_supabase', 0)}")
+        print(f"  Campos batendo:             {hon_stats.get('match_total', 0)}")
+        print(f"  Divergências:               {hon_stats.get('divergencias', 0)}")
+
     # 8. Salvar relatório
     report['suggestions'] = suggestions
     report_path = save_report(report)
@@ -657,6 +1053,39 @@ def run_selfhealing(extracted_results=None, dry_run=True, verbose=False,
         pass  # learning_loop.py não disponível
     except Exception as e:
         print(f"  ⚠ Learning Loop falhou: {e}")
+
+    # 10. Vara Monitor: detectar duplicatas + candidatos a extractor
+    try:
+        from extrator.vara_monitor import (
+            listar_varas_com_stats, listar_candidatos_extractor,
+            detectar_duplicatas, print_candidatos, print_duplicatas,
+        )
+        print("\n🏛️  Vara Monitor — qualidade por vara...")
+
+        # Duplicatas (nomes variantes)
+        dups = detectar_duplicatas()
+        if dups:
+            print(f"  ⚠ {len(dups)} grupo(s) de varas duplicadas detectadas")
+            print(f"    → rode: python3 extrator/vara_monitor.py --normalize")
+            report['vara_monitor_duplicatas'] = {
+                sig: vs for sig, vs in dups.items()
+            }
+
+        # Candidatos a extractor especializado
+        stats = listar_varas_com_stats()
+        cands = listar_candidatos_extractor(stats=stats)
+        if cands:
+            print(f"  ⚠ {len(cands)} vara(s) candidata(s) a extractor especializado:")
+            for c in cands[:3]:
+                print(f"    • {c['vara']} (vol={c['total_processos']}, erro={c['taxa_erro_pct']}%, score={c['score']})")
+            print(f"    → rode: python3 extrator/vara_monitor.py --candidates")
+            report['vara_monitor_candidatos'] = cands[:10]
+        else:
+            print(f"  ✓ Nenhuma vara precisa de extractor especializado")
+
+        report['vara_monitor_stats'] = stats[:20]  # top 20 para relatório
+    except Exception as e:
+        print(f"  ⚠ Vara Monitor falhou: {e}")
 
     return report
 

@@ -10,10 +10,9 @@ import sys
 import os
 
 # Ensure parent directory is in path for imports
-sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
-from base_extractor import BaseExtractor
-from trt.registry import TRTRegistry
+from extrator.base_extractor import BaseExtractor
+from extrator.trt.registry import TRTRegistry
 
 
 class TRT2Extractor(BaseExtractor):

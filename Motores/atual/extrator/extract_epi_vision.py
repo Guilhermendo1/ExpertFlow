@@ -18,24 +18,30 @@ import re
 import sys
 import json
 import base64
+import logging
 from io import BytesIO
 from pathlib import Path
 
 # ============================================================
-# CONFIG
+# CONFIG (centralizado)
 # ============================================================
 
-_BASE_DIR = Path(__file__).resolve().parent.parent.parent.parent
-_env_path = _BASE_DIR / ".env"
-_env_vars = {}
-if _env_path.exists():
-    for line in _env_path.read_text().splitlines():
-        if "=" in line and not line.startswith("#"):
-            k, v = line.split("=", 1)
-            _env_vars[k.strip()] = v.strip()
 
-ANTHROPIC_API_KEY = _env_vars.get("ANTHROPIC_API_KEY", os.environ.get("ANTHROPIC_API_KEY", ""))
-MODEL_VISION = "claude-opus-4-20250514"
+try:
+    from config import ANTHROPIC_API_KEY, MODEL_VISION, get_logger
+    log = get_logger("epi_vision")
+except ImportError:
+    _BASE_DIR = Path(__file__).resolve().parent.parent.parent.parent
+    _env_path = _BASE_DIR / ".env"
+    _env_vars = {}
+    if _env_path.exists():
+        for line in _env_path.read_text().splitlines():
+            if "=" in line and not line.startswith("#"):
+                k, v = line.split("=", 1)
+                _env_vars[k.strip()] = v.strip()
+    ANTHROPIC_API_KEY = _env_vars.get("ANTHROPIC_API_KEY", os.environ.get("ANTHROPIC_API_KEY", ""))
+    MODEL_VISION = "claude-opus-4-20250514"
+    log = logging.getLogger("smartflow.epi_vision")
 
 # Diretório de dados (relativo ao extrator)
 _EXTRATOR_DIR = Path(__file__).resolve().parent
@@ -118,20 +124,21 @@ def find_epi_pages(full_text: str) -> list[int]:
 # FUNÇÃO 2: Converter páginas do PDF em imagens
 # ============================================================
 
-def pdf_pages_to_images(pdf_path: str, pages: list[int], dpi: int = 200) -> list:
-    """Converte páginas específicas do PDF em imagens PIL.
+def pdf_pages_to_images(pdf_path: str, pages: list[int], dpi: int = 200):
+    """Converte páginas específicas do PDF em imagens PIL (generator).
+
+    Yield uma imagem por vez para evitar OOM com muitas páginas.
 
     Args:
         pdf_path: Caminho para o arquivo PDF.
         pages: Lista de páginas (1-indexed).
         dpi: Resolução das imagens.
 
-    Returns:
-        Lista de imagens PIL.
+    Yields:
+        Imagens PIL uma por vez.
     """
     from pdf2image import convert_from_path
 
-    images = []
     for page_num in pages:
         imgs = convert_from_path(
             pdf_path,
@@ -140,9 +147,8 @@ def pdf_pages_to_images(pdf_path: str, pages: list[int], dpi: int = 200) -> list
             dpi=dpi,
             fmt='jpeg',
         )
-        images.extend(imgs)
-
-    return images
+        for img in imgs:
+            yield img
 
 
 # ============================================================
@@ -197,54 +203,46 @@ def extract_epis_from_image(image, api_key: str = '') -> dict:
     image.save(buffer, format='JPEG', quality=85)
     img_b64 = base64.standard_b64encode(buffer.getvalue()).decode('utf-8')
 
-    # Chamar Claude Vision
+    # Chamar Claude Vision com retry
     import anthropic
+    try:
+        from utils_llm import call_with_retry, safe_parse_json
+    except ImportError:
+        from utils_llm import call_with_retry, safe_parse_json
+
     client = anthropic.Anthropic(api_key=api_key)
 
-    response = client.messages.create(
-        model=MODEL_VISION,
-        max_tokens=2000,
-        messages=[{
-            "role": "user",
-            "content": [
-                {
-                    "type": "image",
-                    "source": {
-                        "type": "base64",
-                        "media_type": "image/jpeg",
-                        "data": img_b64,
+    def _do_vision():
+        return client.messages.create(
+            model=MODEL_VISION,
+            max_tokens=2000,
+            messages=[{
+                "role": "user",
+                "content": [
+                    {
+                        "type": "image",
+                        "source": {
+                            "type": "base64",
+                            "media_type": "image/jpeg",
+                            "data": img_b64,
+                        },
                     },
-                },
-                {
-                    "type": "text",
-                    "text": _VISION_PROMPT,
-                },
-            ],
-        }],
-    )
+                    {
+                        "type": "text",
+                        "text": _VISION_PROMPT,
+                    },
+                ],
+            }],
+        )
+
+    response = call_with_retry(_do_vision, max_retries=3, base_delay=2.0)
 
     raw = response.content[0].text.strip()
     tokens_in = response.usage.input_tokens
     tokens_out = response.usage.output_tokens
-    print(f"    [EPI-Vision] {tokens_in} tokens in, {tokens_out} tokens out")
+    log.info("EPI-Vision: %d tokens in, %d tokens out", tokens_in, tokens_out)
 
-    # Parsear JSON da resposta
-    # Remover markdown code fence se presente
-    raw = re.sub(r'^```(?:json)?\s*', '', raw)
-    raw = re.sub(r'\s*```$', '', raw)
-
-    try:
-        data = json.loads(raw)
-    except json.JSONDecodeError:
-        # Tentar extrair JSON de dentro do texto
-        m = re.search(r'\{[\s\S]+\}', raw)
-        if m:
-            data = json.loads(m.group())
-        else:
-            print(f"    [EPI-Vision] ERRO: não conseguiu parsear JSON")
-            return {}
-
-    return data
+    return safe_parse_json(raw, fallback={})
 
 
 # ============================================================
@@ -334,36 +332,42 @@ def extract_epis(pdf_path: str, full_text: str, id_map: dict = None) -> dict:
 # FUNÇÃO 5: Gravar no Supabase
 # ============================================================
 
-def save_epis_to_supabase(numero_processo: str, epis_data: dict):
+def save_epis_to_supabase(numero_processo: str, epis_data: dict, processo_id: str = None):
     """Grava EPIs extraídos nas tabelas epi_entregas e epi_catalogo.
 
     Args:
         numero_processo: Número do processo (ex: "1001424-29.2025.5.02.0511").
         epis_data: Dict retornado por extract_epis().
+        processo_id: UUID do processo no Supabase (preferido sobre numero_processo).
     """
-    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "database"))
-    from supabase_client import _get, _post, _upsert, _delete
+    from database.supabase_client import _get, _post, _upsert, _delete
 
     if not epis_data or not epis_data.get('epis'):
         return
 
-    # Verificar se já existem EPIs para este processo
+    # Resolver processo_id se não fornecido
     from urllib.parse import quote
-    existing = _get(f"epi_entregas?numero_processo=eq.{quote(numero_processo)}&select=id")
+    if not processo_id:
+        procs = _get(f"processos?numero_processo=eq.{quote(numero_processo)}&select=id&limit=1")
+        processo_id = procs[0]["id"] if procs else None
+
+    # Verificar se já existem EPIs para este processo (usar FK quando possível)
+    if processo_id:
+        existing = _get(f"epi_entregas?processo_id=eq.{processo_id}&select=id")
+    else:
+        existing = _get(f"epi_entregas?numero_processo=eq.{quote(numero_processo)}&select=id")
     if existing:
-        print(f"    [EPI-DB] Processo já tem {len(existing)} EPIs cadastrados, pulando")
+        log.info("Processo já tem %d EPIs cadastrados, pulando", len(existing))
         return
 
     funcionario = epis_data.get('funcionario', '')
     funcao = epis_data.get('funcao', '')
     secao = epis_data.get('secao', '')
 
-    # Inserir EPIs na tabela epi_entregas
     registros = []
     cas_novos = []
 
     for epi in epis_data['epis']:
-        # Normalizar data: DD/MM/AAAA → YYYY-MM-DD para Supabase
         data_entrega = None
         if epi.get('data'):
             m = re.match(r'(\d{2})/(\d{2})/(\d{4})', epi['data'])
@@ -382,6 +386,8 @@ def save_epis_to_supabase(numero_processo: str, epis_data: dict):
             'funcao': funcao,
             'secao': secao,
         }
+        if processo_id:
+            registro['processo_id'] = processo_id
         registros.append(registro)
 
         # Coletar CAs para o catálogo

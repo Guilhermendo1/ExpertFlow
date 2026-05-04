@@ -8,7 +8,6 @@ from pathlib import Path
 
 # Configurar paths
 BASE = Path(__file__).resolve().parent.parent.parent.parent
-sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 # Carregar .env
 env_path = BASE / ".env"
@@ -18,7 +17,7 @@ if env_path.exists():
             k, v = line.split("=", 1)
             os.environ[k.strip()] = v.strip()
 
-from indexar_processos import indexar_processo, processo_ja_indexado
+from database.indexar_processos import indexar_processo, processo_ja_indexado
 
 def extrair_numero(filename):
     """Extrai número do processo do nome do arquivo."""

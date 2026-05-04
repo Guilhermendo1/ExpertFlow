@@ -17,11 +17,7 @@ from typing import Optional, Literal
 # ---------------------------------------------------------------------------
 # Imports from sibling packages
 # ---------------------------------------------------------------------------
-_THIS_DIR = str(Path(__file__).resolve().parent)
-if _THIS_DIR not in sys.path:
-    sys.path.insert(0, _THIS_DIR)
-
-from trt.registry import TRTRegistry
+from extrator.trt.registry import TRTRegistry
 
 logger = logging.getLogger(__name__)
 
@@ -67,11 +63,7 @@ class Router:
 
         if self.use_supabase:
             try:
-                # Try multiple import paths
-                _db_dir = str(Path(__file__).resolve().parent.parent / "database")
-                if _db_dir not in sys.path:
-                    sys.path.insert(0, _db_dir)
-                import supabase_client as db
+                from database import supabase_client as db
                 self._db = db
                 logger.info("Router: Supabase client loaded successfully.")
             except Exception as exc:
@@ -110,14 +102,14 @@ class Router:
         # 2. Ensure TRT extractors are loaded
         if not TRTRegistry.list_registered():
             try:
-                from trt import trt2  # noqa: F401 — triggers auto-registration
+                from extrator.trt import trt2  # noqa: F401 — triggers auto-registration
             except ImportError:
                 pass
 
         # 3. Lookup extractor class
         if not TRTRegistry.is_registered(trt_code):
             # Fallback to TRT2 with warning
-            from trt.trt2 import TRT2Extractor
+            from extrator.trt.trt2 import TRT2Extractor
             extractor_class = TRT2Extractor
             logger.warning("%s não possui extrator específico. Usando TRT2 (genérico).", trt_code)
             print(f"  ⚠ {trt_code} sem extrator próprio — usando TRT2 genérico")

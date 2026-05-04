@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# SmartFlow pre-commit hook
+# Roda a suite de testes de regressão do extrator antes de aceitar commit.
+# Se algum teste falhar, o commit é abortado.
+#
+# Ativação (uma vez):
+#   git config core.hooksPath .githooks
+#
+# Desativação:
+#   git config --unset core.hooksPath
+#
+# Skip pontual (use só quando CERTEZA do que está fazendo):
+#   git commit --no-verify
+
+set -e
+
+# Só roda se arquivos Python do extrator foram modificados
+CHANGED_PY=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^Motores/atual/extrator/.*\.py$' || true)
+
+if [ -z "$CHANGED_PY" ]; then
+    # Nenhum arquivo Python do extrator alterado — nada a testar
+    exit 0
+fi
+
+echo "▸ Pre-commit: arquivos do extrator alterados — rodando testes de regressão..."
+echo
+
+cd "$(git rev-parse --show-toplevel)/Motores/atual"
+
+if ! python3 -m unittest extrator.tests.test_tier1_regression 2>&1 | tail -5; then
+    echo
+    echo "✘ Testes de regressão FALHARAM. Commit abortado."
+    echo "   Para revisar: cd Motores/atual && python3 -m unittest extrator.tests.test_tier1_regression -v"
+    echo "   Para pular (não recomendado): git commit --no-verify"
+    exit 1
+fi
+
+echo
+echo "✓ Testes de regressão passaram. Prosseguindo com commit."
+exit 0

@@ -25,7 +25,6 @@ from pathlib import Path
 from typing import List, Dict, Optional
 
 # Importar módulos locais
-sys.path.insert(0, str(Path(__file__).parent))
 from style_analyzer import StyleAnalyzer, LaudoProfile, PeritoStyle
 from field_detector import FieldDetector, FieldMap, CAMPOS_OBRIGATORIOS
 

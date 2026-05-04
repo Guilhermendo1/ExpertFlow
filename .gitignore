@@ -14,11 +14,19 @@ build/
 venv/
 .venv/
 
-# Data files (large, not for git)
+# Data files (large or sensitive, not for git)
 Motores/atual/extrator/Dados/pdf/
+Motores/atual/extrator/Dados/pdf_novos/
 Motores/atual/extrator/Dados/txt/
 Motores/atual/extrator/Dados/json/results.json
 Motores/atual/extrator/Dados/quality/
+# Golden baselines contêm dados privados (nomes, CNPJs) — local only
+Motores/atual/extrator/Dados/golden/results_*.json
+# Bench baseline: tempos dependem da máquina, não versionar
+Motores/atual/extrator/scripts/bench_baseline.json
+
+# Relatórios de EPI gerados (contêm dados privados)
+Motores/atual/extrator/Dados/relatorios_epi/
 
 # Checklist work files
 Motores/atual/checklist/work_checklist/
@@ -49,3 +57,23 @@ Arquivo_Historico/
 
 # Processos (workspace specific)
 Processos/
+
+# Claude sessions (local state)
+.claude/
+.claude-flow/
+.swarm/
+
+# Large data / sensitive workspaces (root-level only)
+/Base_Conhecimento/
+/Base_Pericias.xlsx
+/smartflow-docs.zip
+/smartflow-docs/
+/Checklist/
+/Laudos/
+/Pre_Laudos/
+/Templates/
+/Dados/
+/Docs/
+
+# Python build artifacts (editable install)
+Motores/atual/smartflow.egg-info/

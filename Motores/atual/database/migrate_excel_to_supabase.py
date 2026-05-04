@@ -236,9 +236,10 @@ def main():
 
     # Conectar ao Supabase
     conn = psycopg2.connect(
-        host='db.hytlrvanfjdwkrbmhrdl.supabase.co',
+        host=os.environ.get('SUPABASE_DB_HOST', 'db.hytlrvanfjdwkrbmhrdl.supabase.co'),
         port=5432, dbname='postgres', user='postgres',
-        password='HFguMsSnBmYn7ArY', sslmode='require'
+        password=os.environ.get('SUPABASE_DB_PASSWORD', ''),
+        sslmode='require'
     )
     conn.autocommit = True
     cur = conn.cursor()

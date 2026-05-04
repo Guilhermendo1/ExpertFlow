@@ -1,0 +1,82 @@
+name: SmartFlow CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.9", "3.11", "3.12"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pytest
+          pip install python-dateutil
+          # Instalar apenas deps leves para testes (sem modelos ML)
+          pip install python-dotenv
+
+      - name: Run tests
+        run: |
+          python -m pytest tests/ -v --tb=short
+        env:
+          SKIP_LLM: "1"
+          SKIP_EPI: "1"
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install linters
+        run: |
+          pip install ruff
+
+      - name: Lint with ruff
+        run: |
+          ruff check Motores/atual/ --select E,W,F --ignore E501,W291,W293,E402 --exit-zero
+
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check for secrets
+        run: |
+          # Verificar se .env não está commitado
+          if git ls-files --error-unmatch .env 2>/dev/null; then
+            echo "ERRO: .env está no controle de versão!"
+            exit 1
+          fi
+          echo "OK: .env não está commitado"
+
+      - name: Check for hardcoded keys
+        run: |
+          # Buscar padrões de API keys no código fonte
+          if grep -rn "sk-ant-api" Motores/ --include="*.py" | grep -v ".env" | grep -v "__pycache__"; then
+            echo "ERRO: API key hardcoded encontrada!"
+            exit 1
+          fi
+          if grep -rn "AIzaSy" Motores/ --include="*.py" | grep -v ".env" | grep -v "__pycache__"; then
+            echo "ERRO: Google API key hardcoded encontrada!"
+            exit 1
+          fi
+          echo "OK: Nenhuma chave hardcoded encontrada"

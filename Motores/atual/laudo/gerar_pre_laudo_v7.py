@@ -65,13 +65,11 @@ try:
 except ImportError:
     load_workbook = None
 
-# Supabase client
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "database"))
+# Pacote `smartflow` instalado em editable mode (pip install -e .)
 try:
-    from supabase_client import (
+    from database.supabase_client import (
         get_processo as _sb_get_processo,
         upsert_pericia as _sb_upsert_pericia,
-        update_processo_status as _sb_update_status,
         get_processo_id as _sb_get_processo_id,
         buscar_conhecimento as _sb_buscar_conhecimento,
         buscar_processos_similares as _sb_buscar_processos_similares,
@@ -87,21 +85,36 @@ except ImportError:
 BASE_DIR = Path(__file__).resolve().parent.parent.parent.parent  # SmartFlow root
 
 # ─── Mapeamento de Perito → Pasta de Templates ──────────────────────────────
-# Cada perito tem sua própria pasta em Templates/{Nome_Perito}/
-# com 3 arquivos: *_INS.docx, *_PER.docx, *_INS_PER.docx
-PERITO_TEMPLATE_MAP = {
-    'Anna Paula Marsiglia': {
-        'pasta': 'Anna_Paula',
-        'prefixo': 'LAUDO_TEMPLATE_NEUTRO',
-    },
-    'Gilmara Fais': {
-        'pasta': 'Gilmara_Fais',
-        'prefixo': 'LAUDO_TEMPLATE_Gilmara_Fais',
-    },
-}
-# Nota: para usar templates v2, alterar o prefixo acima.
-# Templates v2 são gerados por: python3 template_builder_v2.py
-DEFAULT_PERITO = 'Anna Paula Marsiglia'
+# Carregado de Templates/peritos_config.json (externalisado).
+# Para adicionar novo perito: editar o JSON, não este código.
+
+_PERITOS_CONFIG_PATH = BASE_DIR / "Templates" / "peritos_config.json"
+
+def _load_peritos_config() -> tuple:
+    """Carrega config de peritos do JSON externo. Retorna (map, default, aliases)."""
+    config_map = {}
+    alias_map = {}
+    default = 'Anna Paula Marsiglia'
+
+    if _PERITOS_CONFIG_PATH.exists():
+        import json
+        data = json.loads(_PERITOS_CONFIG_PATH.read_text(encoding='utf-8'))
+        default = data.get('default_perito', default)
+        for p in data.get('peritos', []):
+            nome = p['nome']
+            config_map[nome] = {'pasta': p['pasta'], 'prefixo': p['prefixo']}
+            for alias in p.get('aliases', []):
+                alias_map[alias.lower()] = nome
+    else:
+        # Fallback hardcoded caso JSON não exista
+        config_map = {
+            'Anna Paula Marsiglia': {'pasta': 'Anna_Paula', 'prefixo': 'LAUDO_TEMPLATE_NEUTRO'},
+            'Gilmara Fais': {'pasta': 'Gilmara_Fais', 'prefixo': 'LAUDO_TEMPLATE_Gilmara_Fais'},
+        }
+
+    return config_map, default, alias_map
+
+PERITO_TEMPLATE_MAP, DEFAULT_PERITO, _PERITO_ALIASES = _load_peritos_config()
 
 # Templates — resolvidos dinamicamente por perito na fase 4
 # Fallback para Anna Paula se perito não identificado
@@ -111,6 +124,12 @@ def _resolve_templates(perito_nome: str = None) -> Dict[str, Path]:
         perito_nome = DEFAULT_PERITO
 
     config = PERITO_TEMPLATE_MAP.get(perito_nome)
+    if not config:
+        # Tentar match por alias (do peritos_config.json)
+        resolved = _PERITO_ALIASES.get(perito_nome.lower())
+        if resolved:
+            config = PERITO_TEMPLATE_MAP.get(resolved)
+            perito_nome = resolved
     if not config:
         # Tentar match parcial (ex: "Anna Paula" → "Anna Paula Marsiglia")
         for nome, cfg in PERITO_TEMPLATE_MAP.items():
@@ -149,9 +168,18 @@ RESULTS_JSON = BASE_DIR / "Dados" / "json" / "results.json"
 BASE_PERICIAS = BASE_DIR / "Base_Pericias.xlsx"
 EXTRACTOR_PATH = Path(__file__).resolve().parent / "extract_checklist_v2.py"
 
-# Detectar scripts office
+# Detectar scripts office (busca em múltiplos locais possíveis)
 import glob as _glob
-_pack_candidates = _glob.glob('/sessions/*/mnt/.skills/skills/docx/scripts/office/pack.py')
+_pack_search_paths = [
+    '/sessions/*/mnt/.skills/skills/docx/scripts/office/pack.py',  # Claude Code sandbox
+    str(Path.home() / '.claude/skills/*/docx/scripts/office/pack.py'),  # Local skills
+    str(BASE_DIR / 'scripts/office/pack.py'),  # Projeto local
+]
+_pack_candidates = []
+for _pattern in _pack_search_paths:
+    _pack_candidates = _glob.glob(_pattern)
+    if _pack_candidates:
+        break
 OFFICE_SCRIPTS = Path(_pack_candidates[0]).parent if _pack_candidates else None
 
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
@@ -297,13 +325,23 @@ FEMININE_SUFFIXES = {'ane', 'ene', 'ine', 'ele', 'ile'}
 # IMPORTAR EXTRATOR V2
 # ============================================================================
 
-# Importar extract_checklist_v2 dinamicamente
-sys.path.insert(0, str(EXTRACTOR_PATH.parent))
+# Pacote smartflow instalado: import direto.
+# Fallback para invocação direta (python3 laudo/gerar_pre_laudo_v7.py):
+# adiciona o diretório pai ao sys.path para resolver o import.
 try:
-    from extract_checklist_v2 import extract_checklist
+    from laudo.extract_checklist_v2 import extract_checklist
 except ImportError:
-    print(f"Erro: não foi possível importar extract_checklist_v2 de {EXTRACTOR_PATH.parent}")
-    sys.exit(1)
+    try:
+        # Quando rodado como script direto, sys.path não inclui Motores/atual/.
+        # Adiciona dinamicamente para que "from laudo.*" funcione.
+        _parent = Path(__file__).resolve().parent.parent
+        if str(_parent) not in sys.path:
+            sys.path.insert(0, str(_parent))
+        from laudo.extract_checklist_v2 import extract_checklist
+    except ImportError as e:
+        print(f"Erro: não foi possível importar laudo.extract_checklist_v2: {e}")
+        print(f"Tente: cd Motores/atual && PYTHONPATH=. python3 laudo/gerar_pre_laudo_v7.py ...")
+        sys.exit(1)
 
 
 # ============================================================================
@@ -1088,8 +1126,7 @@ def fase_4_template(dados: Dict, gender: str, work_dir: Path, perito: str = None
     perito_nome_final = dados.get('perito_responsavel', '') or perito or DEFAULT_PERITO
     perito_data = None
     try:
-        sys.path.insert(0, str(Path(__file__).parent.parent / 'database'))
-        from supabase_client import get_perito
+        from database.supabase_client import get_perito
         perito_data = get_perito(perito_nome_final)
         if perito_data:
             print(f"  ✓ Dados do perito carregados do Supabase: {perito_data.get('nome')}")
@@ -1607,7 +1644,7 @@ def fase_14_registrar_laudo(processo: str, docx_path: Path):
         return
 
     try:
-        from supabase_client import get_processo_id, registrar_laudo, update_processo_status
+        from database.supabase_client import get_processo_id, registrar_laudo
 
         pid = get_processo_id(processo)
         if not pid:
@@ -1615,7 +1652,8 @@ def fase_14_registrar_laudo(processo: str, docx_path: Path):
             return
 
         registrar_laudo(pid, 'pre_laudo', str(docx_path))
-        update_processo_status(processo, 'Pré-Laudo Gerado')
+        # Nota: campo processos.status DEPRECATED. A fase é setada pelo hook
+        # no final do main() via update_fase_for_numero() após este bloco.
         print(f"  ✓ Pré-laudo registrado no Supabase")
 
     except Exception as e:
@@ -1694,6 +1732,17 @@ def main():
         dados = fase_1_load(numero_processo)
         processo = dados.get('processo', numero_processo)
 
+        # Marca fase='laudo' (módulo pay-per-use iniciado)
+        try:
+            from database.fases import update_fase as _uf
+            from database.supabase_client import get_processo_id as _gpi
+            _pid = _gpi(numero_processo)
+            if _pid:
+                _uf(_pid, 'laudo')
+                print(f"[FASE] → 'laudo' (iniciando geração de pré-laudo)")
+        except Exception as _e:
+            print(f"[FASE] ⚠ não foi possível marcar fase='laudo': {_e}")
+
         # ===== FASE 2: KNOWLEDGE =====
         dados = fase_2_5_knowledge(dados)
 
@@ -1735,6 +1784,14 @@ def main():
 
         # ===== REGISTRAR =====
         fase_14_registrar_laudo(processo, docx_path)
+
+        # Re-deriva fase (laudos.status='gerado' → aguardando_decisao automaticamente)
+        try:
+            from database.fases import update_fase_for_numero as _uff
+            _nova_fase = _uff(numero_processo)
+            print(f"[FASE] → '{_nova_fase}' (laudo registrado)")
+        except Exception as _e:
+            print(f"[FASE] ⚠ não foi possível re-derivar fase: {_e}")
 
         print("\n" + "=" * 80)
         if success:

@@ -14,27 +14,24 @@ USAGE:
   python3 writeback_checklist.py <caminho_checklist.docx> [--dry-run]
 
   --dry-run: mostra o que seria escrito sem alterar a planilha
-
-EXEMPLO:
-  cd "[workspace do perito]"
-  python3 Motores/atual/checklist/writeback_checklist.py \
-    "Checklist/CHECKLIST Proc. 1001832-20.2025.5.02.0511.docx"
 """
 
-import sys, os, re, argparse
+import sys, os, re, argparse, logging
 from pathlib import Path
 from datetime import datetime
+
+# Pacote `smartflow` instalado em editable mode (pip install -e .)
+try:
+    from config import get_logger
+    log = get_logger("writeback_checklist")
+except ImportError:
+    log = logging.getLogger("smartflow.writeback_checklist")
 
 # Resolve paths
 SCRIPT_DIR = Path(__file__).resolve().parent
 BASE_DIR = SCRIPT_DIR.parent.parent.parent  # workspace root
 
-# Add laudo dir to path for extract_checklist_v2
-sys.path.insert(0, str(BASE_DIR / "Motores" / "atual" / "laudo"))
-# Add database dir to path for supabase_client
-sys.path.insert(0, str(BASE_DIR / "Motores" / "atual" / "database"))
-
-from extract_checklist_v2 import extract_checklist, detect_checklist_version
+from laudo.extract_checklist_v2 import extract_checklist, detect_checklist_version
 import docx
 
 
@@ -317,8 +314,8 @@ def writeback(checklist_path, planilha_path=None, dry_run=False):
     Main function: extract data from checklist and write back to Supabase.
     Returns dict with results.
     """
-    from supabase_client import (
-        get_processo_id, upsert_pericia, update_processo_status,
+    from database.supabase_client import (
+        get_processo_id, upsert_pericia,
         upsert_quesitos, upsert_epis, upsert_agentes
     )
 
@@ -465,10 +462,16 @@ def writeback(checklist_path, planilha_path=None, dry_run=False):
             upsert_pericia(processo_id, pericia_data)
             print(f"  ✓ Perícia: {len(pericia_data)} campos")
 
-        # Status
-        update_processo_status(processo, "Checklist Preenchido")
-        changes.append("Status")
-        print(f"  ✓ Status: Checklist Preenchido")
+        # Fase: re-deriva (campo `status` DEPRECATED — use `fase`).
+        # Preenchimento de checklist mantém o processo em 'pericia'.
+        try:
+            from database.fases import update_fase_for_numero
+            nova_fase = update_fase_for_numero(processo)
+            if nova_fase:
+                changes.append(f"Fase={nova_fase}")
+                print(f"  ✓ Fase: {nova_fase}")
+        except Exception as _e:
+            print(f"  ⚠ Não foi possível atualizar fase: {_e}")
 
         # Quesitos
         for q_key, parte in [("quesitos_reclamante", "reclamante"),
