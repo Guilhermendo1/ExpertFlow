@@ -162,12 +162,18 @@
       </div>
       <div id="modal-paradas-list" class="space-y-3"></div>
     </div>
-    <div class="px-6 py-4 border-t border-[#edeeef] bg-[#f8f9fa] flex items-center justify-between">
+    <div class="px-6 py-4 border-t border-[#edeeef] bg-[#f8f9fa] flex items-center justify-between gap-3">
       <button onclick="closeModal()" class="px-4 py-2 text-sm font-semibold text-[#59413a] hover:text-[#191c1d]">Cancelar</button>
-      <button id="modal-confirm-btn" onclick="confirmRotaWithEmails()" class="px-6 py-2.5 bg-[#a63500] text-white font-bold rounded-lg hover:bg-[#822800] transition flex items-center gap-2">
-        <span class="material-symbols-outlined text-base">check_circle</span>
-        <span id="modal-confirm-text">Confirmar rota e enviar 0 e-mails</span>
-      </button>
+      <div class="flex items-center gap-2">
+        <button id="modal-defer-btn" onclick="confirmAndDefer()" class="px-5 py-2.5 border-2 border-[#a63500]/30 text-[#a63500] font-bold rounded-lg hover:bg-[#a63500]/5 transition flex items-center gap-2">
+          <span class="material-symbols-outlined text-base">schedule</span>
+          <span>Confirmar e enviar depois</span>
+        </button>
+        <button id="modal-send-btn" onclick="confirmAndSend()" class="px-5 py-2.5 bg-[#a63500] text-white font-bold rounded-lg hover:bg-[#822800] transition flex items-center gap-2">
+          <span class="material-symbols-outlined text-base">send</span>
+          <span id="modal-send-text">Confirmar e enviar 0 agora</span>
+        </button>
+      </div>
     </div>
   </div>
 </div>
@@ -212,11 +218,11 @@ const state = {
   pool: structuredClone(initialPool),
   expandedCities: new Set(['sao-paulo']),
   days: [
-    { key: 'segunda', label: 'Segunda', date: '14/04/2026', paradas: [], saida: '09:00', duracao: 60, buffer: 30, status: 'empty' },
-    { key: 'terca',   label: 'Terça',   date: '15/04/2026', paradas: [], saida: '09:00', duracao: 60, buffer: 30, status: 'empty' },
-    { key: 'quarta',  label: 'Quarta',  date: '16/04/2026', paradas: [], saida: '09:00', duracao: 60, buffer: 30, status: 'empty' },
-    { key: 'quinta',  label: 'Quinta',  date: '17/04/2026', paradas: [], saida: '09:00', duracao: 60, buffer: 30, status: 'empty' },
-    { key: 'sexta',   label: 'Sexta',   date: '18/04/2026', paradas: [], saida: '09:00', duracao: 60, buffer: 30, status: 'empty' },
+    { key: 'segunda', label: 'Segunda', date: '14/04/2026', paradas: [], saida: '09:00', duracao: 60, buffer: 30, status: 'empty', emailsPending: 0 },
+    { key: 'terca',   label: 'Terça',   date: '15/04/2026', paradas: [], saida: '09:00', duracao: 60, buffer: 30, status: 'empty', emailsPending: 0 },
+    { key: 'quarta',  label: 'Quarta',  date: '16/04/2026', paradas: [], saida: '09:00', duracao: 60, buffer: 30, status: 'empty', emailsPending: 0 },
+    { key: 'quinta',  label: 'Quinta',  date: '17/04/2026', paradas: [], saida: '09:00', duracao: 60, buffer: 30, status: 'empty', emailsPending: 0 },
+    { key: 'sexta',   label: 'Sexta',   date: '18/04/2026', paradas: [], saida: '09:00', duracao: 60, buffer: 30, status: 'empty', emailsPending: 0 },
   ],
   expandedDay: 'segunda',
   modalDayKey: null,
@@ -366,12 +372,17 @@ function renderDaySummary(day, isExpanded) {
   div.className = 'flex items-center justify-between px-5 py-4 cursor-pointer hover:bg-[#f3f4f5]/50 transition';
   const filled = day.paradas.length > 0;
   const cidades = [...new Set(day.paradas.map(p => p.cidade))].join(', ');
+  const pendingNote = day.emailsPending > 0 ? ` · ${day.emailsPending} e-mail${day.emailsPending===1?'':'s'} pendente${day.emailsPending===1?'':'s'}` : '';
   const subInfo = filled
-    ? `Saída ${day.saida} · Término ~${computedTermino(day)}${cidades ? ' · ' + cidades : ''}`
+    ? `Saída ${day.saida} · Término ~${computedTermino(day)}${cidades ? ' · ' + cidades : ''}${pendingNote}`
     : 'livre';
+  const statusBadge = day.status === 'confirmada'
+    ? (day.emailsPending > 0
+        ? '<span class="text-[9px] font-bold uppercase tracking-widest bg-amber-100 text-amber-800 px-2 py-0.5 rounded">confirmada · pendente</span>'
+        : '<span class="text-[9px] font-bold uppercase tracking-widest bg-green-100 text-green-700 px-2 py-0.5 rounded">confirmada</span>')
+    : '<span class="text-[9px] font-bold uppercase tracking-widest bg-[#edeeef] text-[#59413a] px-2 py-0.5 rounded">draft</span>';
   const rightSide = filled
-    ? `<span class="text-xs font-semibold text-[#191c1d]">${day.paradas.length} ${day.paradas.length === 1 ? 'parada' : 'paradas'}</span>
-       <span class="text-[9px] font-bold uppercase tracking-widest ${day.status === 'confirmada' ? 'bg-green-100 text-green-700' : 'bg-[#edeeef] text-[#59413a]'} px-2 py-0.5 rounded">${day.status === 'confirmada' ? 'confirmada' : 'draft'}</span>`
+    ? `<span class="text-xs font-semibold text-[#191c1d]">${day.paradas.length} ${day.paradas.length === 1 ? 'parada' : 'paradas'}</span>${statusBadge}`
     : `<button data-action="expand-day" class="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider bg-[#a63500]/10 text-[#a63500] hover:bg-[#a63500]/15 rounded-md transition flex items-center gap-1">
          <span class="material-symbols-outlined text-[14px]">add</span>Adicionar
        </button>`;
@@ -450,18 +461,35 @@ function renderDayBody(day) {
   const actions = document.createElement('div');
   actions.className = 'space-y-2';
   const isConfirmed = day.status === 'confirmada';
+  const hasPendingEmails = isConfirmed && day.emailsPending > 0;
+  let confirmedBlock = '';
+  if (isConfirmed && hasPendingEmails) {
+    confirmedBlock = `
+      <div class="w-full bg-amber-50 text-amber-800 py-3 px-4 rounded-xl font-bold flex items-center justify-between border border-amber-200">
+        <div class="flex items-center gap-2">
+          <span class="material-symbols-outlined">mark_email_unread</span>
+          <span>Rota confirmada · ${day.emailsPending} ${day.emailsPending === 1 ? 'e-mail pendente' : 'e-mails pendentes'}</span>
+        </div>
+        <button data-action="send-now" data-day="${day.key}" class="px-4 py-1.5 bg-[#a63500] text-white text-sm rounded-md hover:bg-[#822800] transition flex items-center gap-1.5">
+          <span class="material-symbols-outlined text-base">send</span>Enviar agora
+        </button>
+      </div>`;
+  } else if (isConfirmed) {
+    confirmedBlock = `
+      <div class="w-full bg-green-50 text-green-700 py-3 rounded-xl font-bold flex items-center justify-center gap-2 border border-green-200">
+        <span class="material-symbols-outlined">verified</span>Rota confirmada · e-mails enviados
+      </div>`;
+  } else {
+    confirmedBlock = `
+      <button data-action="confirm-rota" data-day="${day.key}" class="w-full bg-[#a63500] text-white py-3 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-[#822800] active:scale-[0.99] transition">
+        Confirmar Rota <span class="material-symbols-outlined">arrow_forward</span>
+      </button>`;
+  }
   actions.innerHTML = html(`
     <button data-action="open-maps" data-day="${day.key}" class="w-full primary-gradient text-white py-3 rounded-xl font-bold flex items-center justify-center gap-3 ambient-shadow active:scale-[0.99] transition">
       <span class="material-symbols-outlined">map</span>Abrir no Google Maps
     </button>
-    ${isConfirmed
-      ? `<div class="w-full bg-green-50 text-green-700 py-3 rounded-xl font-bold flex items-center justify-center gap-2 border border-green-200">
-           <span class="material-symbols-outlined">verified</span>Rota confirmada
-         </div>`
-      : `<button data-action="confirm-rota" data-day="${day.key}" class="w-full bg-[#a63500] text-white py-3 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-[#822800] active:scale-[0.99] transition">
-           Confirmar Rota <span class="material-symbols-outlined">arrow_forward</span>
-         </button>`
-    }
+    ${confirmedBlock}
   `);
   div.appendChild(actions);
 
@@ -483,6 +511,9 @@ function renderDayBody(day) {
   });
   div.querySelectorAll('[data-action="confirm-rota"]').forEach(btn => {
     btn.addEventListener('click', () => openConfirmModal(btn.dataset.day));
+  });
+  div.querySelectorAll('[data-action="send-now"]').forEach(btn => {
+    btn.addEventListener('click', () => openSendOnlyModal(btn.dataset.day));
   });
   return div;
 }
@@ -550,6 +581,7 @@ function openConfirmModal(dayKey) {
   const day = state.days.find(d => d.key === dayKey);
   $('#modal-title').textContent = `Confirmar rota de ${day.label} · ${day.date}`;
   $('#modal-subtitle').textContent = `${day.paradas.length} perícias agendadas · saída ${day.saida}`;
+  $('#modal-defer-btn').style.display = '';
   const list = $('#modal-paradas-list');
   list.innerHTML = '';
   day.paradas.forEach(p => {
@@ -581,7 +613,7 @@ function openConfirmModal(dayKey) {
 
 function updateModalCount() {
   const count = $('#modal-paradas-list').querySelectorAll('[data-email-pid]:checked').length;
-  $('#modal-confirm-text').textContent = `Confirmar rota e enviar ${count} ${count === 1 ? 'e-mail' : 'e-mails'}`;
+  $('#modal-send-text').textContent = `Confirmar e enviar ${count} agora`;
 }
 
 function closeModal() {
@@ -589,13 +621,63 @@ function closeModal() {
   state.modalDayKey = null;
 }
 
-function confirmRotaWithEmails() {
+function confirmAndSend() {
   const day = state.days.find(d => d.key === state.modalDayKey);
   const sent = $('#modal-paradas-list').querySelectorAll('[data-email-pid]:checked').length;
+  const previouslyConfirmed = day.status === 'confirmada';
   day.status = 'confirmada';
+  day.emailsPending = 0;
   closeModal();
-  toast(`✓ Rota de ${day.label} confirmada · ${sent} e-mails enviados · ${day.paradas.length} perícias agora em fase 'pericia'`, 'success');
+  if (previouslyConfirmed) {
+    toast(`✓ ${sent} e-mails enviados pra ${day.label}`, 'success');
+  } else {
+    toast(`✓ Rota de ${day.label} confirmada · ${sent} e-mails enviados · ${day.paradas.length} perícias em fase 'pericia'`, 'success');
+  }
   renderWeek();
+}
+
+function confirmAndDefer() {
+  const day = state.days.find(d => d.key === state.modalDayKey);
+  const pending = $('#modal-paradas-list').querySelectorAll('[data-email-pid]:checked').length;
+  day.status = 'confirmada';
+  day.emailsPending = pending;
+  closeModal();
+  toast(`✓ Rota de ${day.label} confirmada · ${pending} e-mails ficaram pendentes pra envio depois · perícias em fase 'pericia'`, 'info');
+  renderWeek();
+}
+
+function openSendOnlyModal(dayKey) {
+  // Reabre modal pra dia já confirmado, só pra enviar e-mails pendentes
+  state.modalDayKey = dayKey;
+  const day = state.days.find(d => d.key === dayKey);
+  $('#modal-title').textContent = `Enviar e-mails pendentes · ${day.label}`;
+  $('#modal-subtitle').textContent = `${day.emailsPending} e-mails ainda não enviados · rota já está confirmada`;
+  const list = $('#modal-paradas-list');
+  list.innerHTML = '';
+  day.paradas.forEach(p => {
+    const sampleEmails = `adv-autor@${p.empresa.toLowerCase().split(' ')[0]}.adv.br, adv-reu@${p.empresa.toLowerCase().split(' ')[0]}.com.br, rh@${p.empresa.toLowerCase().split(' ')[0]}.com.br`;
+    const row = document.createElement('div');
+    row.className = 'border border-[#e0bfb5]/30 rounded-lg p-4';
+    row.innerHTML = html(`
+      <div class="flex items-start gap-3">
+        <input type="checkbox" checked data-email-pid="${p.id}" class="mt-1 w-4 h-4 accent-[#a63500]">
+        <div class="flex-1">
+          <div class="font-bold text-sm font-headline">${p.hora_inicio} · ${p.cnj.split('.')[0]} · ${p.empresa}</div>
+          <div class="text-xs text-[#59413a] mt-0.5">${p.endereco}</div>
+          <div class="text-[11px] text-[#59413a] mt-2">
+            <span class="font-semibold uppercase tracking-wider text-[10px]">Destinatários:</span>
+            <span class="text-[#191c1d]">${sampleEmails}</span>
+          </div>
+        </div>
+      </div>
+    `);
+    list.appendChild(row);
+  });
+  list.querySelectorAll('[data-email-pid]').forEach(cb => cb.addEventListener('change', updateModalCount));
+  // Hide the "depois" button — rota já está confirmada, só falta enviar
+  $('#modal-defer-btn').style.display = 'none';
+  updateModalCount();
+  $('#modal-envio').classList.remove('hidden');
 }
 
 // ==================== TOAST ====================
