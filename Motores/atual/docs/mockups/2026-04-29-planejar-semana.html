@@ -817,9 +817,13 @@ function renderSavedRoutes() {
   const route = state.savedRoutes.find(r => r.id === state.selectedSavedRoute);
   if (!route) { details.innerHTML = ''; return; }
 
+  const numCidades = [...new Set(route.paradas.map(p => p.cidade))].length;
+  const ultima = route.paradas[route.paradas.length-1]?.hora_inicio || '—';
+  const saida = route.paradas[0]?.hora_inicio || '—';
+
   let detailsHTML = `
     <div class="bg-white ambient-shadow rounded-xl p-6">
-      <div class="flex items-start justify-between mb-6">
+      <div class="flex items-start justify-between mb-5">
         <div>
           <h3 class="text-xl font-bold font-headline">Detalhes: ${route.label}</h3>
           <p class="text-sm text-[#59413a] mt-1">Status: <span class="font-semibold capitalize">${route.status}</span> · Criado em ${route.createdAt} · Data execução ${route.date}</p>
@@ -834,39 +838,51 @@ function renderSavedRoutes() {
         </div>
       </div>
 
-      <div class="grid grid-cols-3 gap-6">
-        <div class="col-span-2">
-          <h4 class="text-[10px] font-bold uppercase tracking-widest text-[#59413a] mb-3">Paradas (${route.paradas.length})</h4>
-          <div class="space-y-3">`;
-  route.paradas.forEach((p, i) => {
-    detailsHTML += `
-            <div class="flex items-start gap-3">
-              <div class="flex-shrink-0 w-8 h-8 bg-[#a63500] text-white rounded-full flex items-center justify-center font-bold text-sm font-headline">${i + 1}</div>
-              <div class="flex-1 min-w-0">
-                <div class="font-bold text-sm font-headline">${p.cnj.split('.')[0]} · ${p.empresa}</div>
-                <div class="text-xs text-[#59413a] flex items-center gap-1 mt-0.5">
-                  <span class="material-symbols-outlined text-[12px]">location_on</span>${p.endereco}
-                </div>
-              </div>
-              <div class="text-base font-bold font-headline text-[#a63500] whitespace-nowrap">${p.hora_inicio}</div>
-            </div>`;
-  });
-  detailsHTML += `
-          </div>
+      <!-- Resumo em chips horizontais -->
+      <div class="flex items-center gap-5 px-5 py-3 bg-[#f3f4f5] rounded-lg mb-5 flex-wrap">
+        <div class="flex items-baseline gap-1.5">
+          <span class="text-2xl font-bold font-headline">${route.paradas.length}</span>
+          <span class="text-[10px] uppercase tracking-widest text-[#59413a] font-semibold">paradas</span>
         </div>
-        <div>
-          <h4 class="text-[10px] font-bold uppercase tracking-widest text-[#59413a] mb-3">Resumo</h4>
-          <div class="space-y-3 mb-4">
-            <div><div class="text-[10px] uppercase tracking-wider text-[#59413a]">Paradas</div><div class="text-2xl font-bold font-headline">${route.paradas.length}</div></div>
-            <div><div class="text-[10px] uppercase tracking-wider text-[#59413a]">Cidades</div><div class="text-2xl font-bold font-headline">${[...new Set(route.paradas.map(p => p.cidade))].length}</div></div>
-            <div><div class="text-[10px] uppercase tracking-wider text-[#59413a]">Saída</div><div class="text-lg font-bold font-headline">${route.paradas[0]?.hora_inicio || '—'}</div></div>
-            <div><div class="text-[10px] uppercase tracking-wider text-[#59413a]">Última</div><div class="text-lg font-bold font-headline">${route.paradas[route.paradas.length-1]?.hora_inicio || '—'}</div></div>
-          </div>
-          <button data-act="maps" data-route-id="${route.id}" class="w-full primary-gradient text-white py-3 rounded-xl font-bold flex items-center justify-center gap-2 ambient-shadow active:scale-[0.99] transition text-sm">
-            <span class="material-symbols-outlined text-base">map</span>Abrir no Google Maps
-          </button>
+        <div class="w-px h-6 bg-[#e0bfb5]/40"></div>
+        <div class="flex items-baseline gap-1.5">
+          <span class="text-2xl font-bold font-headline">${numCidades}</span>
+          <span class="text-[10px] uppercase tracking-widest text-[#59413a] font-semibold">cidade${numCidades===1?'':'s'}</span>
+        </div>
+        <div class="w-px h-6 bg-[#e0bfb5]/40"></div>
+        <div class="flex items-baseline gap-1.5">
+          <span class="text-[10px] uppercase tracking-widest text-[#59413a] font-semibold">saída</span>
+          <span class="text-lg font-bold font-headline">${saida}</span>
+        </div>
+        <div class="w-px h-6 bg-[#e0bfb5]/40"></div>
+        <div class="flex items-baseline gap-1.5">
+          <span class="text-[10px] uppercase tracking-widest text-[#59413a] font-semibold">última</span>
+          <span class="text-lg font-bold font-headline">${ultima}</span>
         </div>
       </div>
+
+      <!-- Paradas (timeline horizontal: número + hora + info) -->
+      <h4 class="text-[10px] font-bold uppercase tracking-widest text-[#59413a] mb-3">Paradas</h4>
+      <div class="space-y-1 mb-5">`;
+  route.paradas.forEach((p, i) => {
+    detailsHTML += `
+        <div class="flex items-center gap-4 px-3 py-2.5 hover:bg-[#f3f4f5]/60 rounded-lg transition">
+          <div class="flex-shrink-0 w-8 h-8 bg-[#a63500] text-white rounded-full flex items-center justify-center font-bold text-sm font-headline">${i + 1}</div>
+          <div class="text-base font-bold font-headline text-[#a63500] whitespace-nowrap w-14">${p.hora_inicio}</div>
+          <div class="flex-1 min-w-0 border-l border-[#edeeef] pl-4">
+            <div class="font-bold text-sm font-headline">${p.cnj.split('.')[0]} · ${p.empresa}</div>
+            <div class="text-xs text-[#59413a] flex items-center gap-1 mt-0.5">
+              <span class="material-symbols-outlined text-[12px]">location_on</span>${p.endereco}
+            </div>
+          </div>
+        </div>`;
+  });
+  detailsHTML += `
+      </div>
+
+      <button data-act="maps" data-route-id="${route.id}" class="w-full primary-gradient text-white py-3 rounded-xl font-bold flex items-center justify-center gap-2 ambient-shadow active:scale-[0.99] transition text-sm">
+        <span class="material-symbols-outlined text-base">map</span>Abrir no Google Maps
+      </button>
     </div>`;
   details.innerHTML = detailsHTML;
 
