@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"/>
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
-<title>Roteirizador — Planejar Semana (Format A)</title>
+<title>Roteirizador — Planejar Semana (Format A · interativo)</title>
 <script src="https://cdn.tailwindcss.com"></script>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet"/>
 <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
@@ -15,8 +15,16 @@
   .ambient-shadow { box-shadow: 0 8px 24px -4px rgba(25, 28, 29, 0.04); }
   .ambient-shadow-sm { box-shadow: 0 4px 12px -2px rgba(25, 28, 29, 0.03); }
   .dropzone-dashed { background-image: repeating-linear-gradient(45deg, transparent, transparent 6px, rgba(140,113,104,0.08) 6px, rgba(140,113,104,0.08) 12px); border: 1.5px dashed rgba(140,113,104,0.25); }
-  .draggable:hover { background: #f3f4f5; cursor: grab; }
-  .day-empty:hover { border-color: rgba(166,53,0,0.4); }
+  .draggable[draggable="true"]:hover { background: #f3f4f5; cursor: grab; }
+  .draggable.dragging { opacity: 0.4; }
+  .day-row.drag-over { background: rgba(166,53,0,0.08) !important; }
+  .day-row.drag-over .drop-hint { color: #a63500 !important; font-weight: 700; }
+  details > summary { list-style: none; }
+  details > summary::-webkit-details-marker { display: none; }
+  .toast-enter { animation: slideIn 0.3s ease-out; }
+  @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+  .modal-fade { animation: fadeIn 0.2s ease-out; }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 </style>
 </head>
 <body class="min-h-screen">
@@ -51,7 +59,6 @@
 
 <!-- Main -->
 <main class="ml-60 px-8 pt-6 pb-12">
-  <!-- Header -->
   <header class="flex justify-between items-center mb-6">
     <div class="flex items-center gap-3">
       <div class="bg-[#E8612D]/10 p-2 rounded-xl">
@@ -75,7 +82,7 @@
     </div>
   </header>
 
-  <!-- Tab bar -->
+  <!-- Tabs -->
   <div class="flex border-b border-[#e1e3e4] mb-6">
     <button class="px-6 py-3 text-[#a63500] font-bold border-b-2 border-[#a63500] flex items-center gap-2 font-headline text-sm">
       <span class="material-symbols-outlined text-base">edit_calendar</span>Planejar Semana
@@ -88,16 +95,12 @@
   <!-- Week selector -->
   <div class="flex items-center justify-between bg-white ambient-shadow rounded-xl px-6 py-4 mb-6">
     <div class="flex items-center gap-4">
-      <button class="p-2 rounded-full hover:bg-[#edeeef] transition">
-        <span class="material-symbols-outlined text-[#59413a]">chevron_left</span>
-      </button>
+      <button class="p-2 rounded-full hover:bg-[#edeeef] transition"><span class="material-symbols-outlined text-[#59413a]">chevron_left</span></button>
       <div class="text-center min-w-[280px]">
         <div class="text-xl font-bold font-headline tracking-tight">Semana 14/04 – 18/04/2026</div>
         <div class="text-[11px] uppercase tracking-widest text-[#59413a]">5 dias úteis</div>
       </div>
-      <button class="p-2 rounded-full hover:bg-[#edeeef] transition">
-        <span class="material-symbols-outlined text-[#59413a]">chevron_right</span>
-      </button>
+      <button class="p-2 rounded-full hover:bg-[#edeeef] transition"><span class="material-symbols-outlined text-[#59413a]">chevron_right</span></button>
     </div>
     <div class="flex gap-3">
       <button class="px-4 py-2 text-sm font-semibold text-[#a63500] hover:bg-[#a63500]/5 rounded-lg transition">Hoje</button>
@@ -107,443 +110,508 @@
     </div>
   </div>
 
-  <!-- 2-column main -->
+  <!-- Main grid -->
   <div class="grid grid-cols-12 gap-6">
-
-    <!-- LEFT PANEL: City Pool 40% (5 cols) -->
     <section class="col-span-5">
       <div class="flex items-baseline justify-between mb-4">
         <h2 class="text-lg font-bold font-headline">Pool por cidade</h2>
-        <span class="text-xs uppercase tracking-widest text-[#59413a]">18 perícias</span>
+        <span id="pool-count" class="text-xs uppercase tracking-widest text-[#59413a]">— perícias</span>
       </div>
-
-      <!-- Filters -->
       <div class="grid grid-cols-3 gap-2 mb-4 bg-white ambient-shadow-sm rounded-lg p-3">
-        <select class="text-xs font-semibold bg-transparent border-b border-[#e0bfb5]/30 focus:border-[#a63500] focus:outline-none py-1.5">
-          <option>Tipo: Todos</option><option>Insalubridade</option><option>Periculosidade</option>
-        </select>
-        <select class="text-xs font-semibold bg-transparent border-b border-[#e0bfb5]/30 focus:border-[#a63500] focus:outline-none py-1.5">
-          <option>Urgência: Todas</option><option>Urgente (<7d)</option><option>Próximo (<15d)</option>
-        </select>
-        <select class="text-xs font-semibold bg-transparent border-b border-[#e0bfb5]/30 focus:border-[#a63500] focus:outline-none py-1.5">
-          <option>Vara: Todas</option>
-        </select>
+        <select class="text-xs font-semibold bg-transparent border-b border-[#e0bfb5]/30 focus:border-[#a63500] focus:outline-none py-1.5"><option>Tipo: Todos</option></select>
+        <select class="text-xs font-semibold bg-transparent border-b border-[#e0bfb5]/30 focus:border-[#a63500] focus:outline-none py-1.5"><option>Urgência: Todas</option></select>
+        <select class="text-xs font-semibold bg-transparent border-b border-[#e0bfb5]/30 focus:border-[#a63500] focus:outline-none py-1.5"><option>Vara: Todas</option></select>
       </div>
-
-      <!-- Cities accordion -->
-      <div class="space-y-2">
-
-        <!-- São Paulo EXPANDED -->
-        <div class="bg-white ambient-shadow-sm rounded-xl">
-          <div class="flex items-center justify-between px-4 py-3 cursor-pointer">
-            <div class="flex items-center gap-2">
-              <span class="material-symbols-outlined text-[#59413a] text-lg">expand_more</span>
-              <span class="font-bold font-headline">São Paulo</span>
-              <span class="text-xs font-bold bg-[#edeeef] text-[#59413a] px-2 py-0.5 rounded-full">8</span>
-            </div>
-            <button class="px-3 py-1 text-[10px] font-bold uppercase tracking-wider bg-[#a63500]/10 text-[#a63500] hover:bg-[#a63500]/15 rounded-md transition">
-              + Rota
-            </button>
-          </div>
-
-          <!-- Process cards (4 visible, scroll for more) -->
-          <div class="divide-y divide-[#edeeef]/60 px-2 pb-2 max-h-[480px] overflow-y-auto">
-
-            <div class="draggable flex items-start gap-3 px-3 py-3 rounded-lg transition">
-              <span class="material-symbols-outlined text-[#e0bfb5] text-base mt-0.5">drag_indicator</span>
-              <div class="flex-1 min-w-0">
-                <div class="font-bold text-sm font-headline">1001245-88.2023.5.02.0002</div>
-                <div class="text-xs text-[#59413a]">Logística TransGlobal S.A.</div>
-                <div class="flex items-center gap-1 text-[11px] text-[#59413a] mt-1">
-                  <span class="material-symbols-outlined text-[12px]">location_on</span>
-                  Vila Leopoldina · São Paulo
-                </div>
-                <div class="flex items-center gap-2 mt-2">
-                  <span class="text-[9px] font-bold uppercase tracking-tight bg-orange-50 text-orange-600 px-2 py-0.5 rounded">Insalubridade</span>
-                  <span class="text-[10px] font-bold flex items-center gap-1 text-[#ba1a1a]">
-                    <span class="material-symbols-outlined text-[12px]">schedule</span>3 dias
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div class="draggable flex items-start gap-3 px-3 py-3 rounded-lg transition">
-              <span class="material-symbols-outlined text-[#e0bfb5] text-base mt-0.5">drag_indicator</span>
-              <div class="flex-1 min-w-0">
-                <div class="font-bold text-sm font-headline">1003421-11.2023.5.02.0002</div>
-                <div class="text-xs text-[#59413a]">TechSolutions Informática LTDA</div>
-                <div class="flex items-center gap-1 text-[11px] text-[#59413a] mt-1">
-                  <span class="material-symbols-outlined text-[12px]">location_on</span>
-                  Jaguaré · São Paulo
-                </div>
-                <div class="flex items-center gap-2 mt-2">
-                  <span class="text-[9px] font-bold uppercase tracking-tight bg-[#a63500]/10 text-[#a63500] px-2 py-0.5 rounded">Periculosidade</span>
-                  <span class="text-[10px] font-bold flex items-center gap-1 text-[#ba1a1a]">
-                    <span class="material-symbols-outlined text-[12px]">schedule</span>5 dias
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div class="draggable flex items-start gap-3 px-3 py-3 rounded-lg transition">
-              <span class="material-symbols-outlined text-[#e0bfb5] text-base mt-0.5">drag_indicator</span>
-              <div class="flex-1 min-w-0">
-                <div class="font-bold text-sm font-headline">0000456-45.2024.5.02.0089</div>
-                <div class="text-xs text-[#59413a]">Supermercados Preço Justo</div>
-                <div class="flex items-center gap-1 text-[11px] text-[#59413a] mt-1">
-                  <span class="material-symbols-outlined text-[12px]">location_on</span>
-                  Pinheiros · São Paulo
-                </div>
-                <div class="flex items-center gap-2 mt-2">
-                  <span class="text-[9px] font-bold uppercase tracking-tight bg-orange-50 text-orange-600 px-2 py-0.5 rounded">Insalubridade</span>
-                  <span class="text-[10px] font-bold flex items-center gap-1 text-green-600">
-                    <span class="material-symbols-outlined text-[12px]">check_circle</span>19 dias
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div class="draggable flex items-start gap-3 px-3 py-3 rounded-lg transition">
-              <span class="material-symbols-outlined text-[#e0bfb5] text-base mt-0.5">drag_indicator</span>
-              <div class="flex-1 min-w-0">
-                <div class="font-bold text-sm font-headline">1002199-77.2024.5.02.0011</div>
-                <div class="text-xs text-[#59413a]">Construtora Horizonte SP</div>
-                <div class="flex items-center gap-1 text-[11px] text-[#59413a] mt-1">
-                  <span class="material-symbols-outlined text-[12px]">location_on</span>
-                  Lapa · São Paulo
-                </div>
-                <div class="flex items-center gap-2 mt-2">
-                  <span class="text-[9px] font-bold uppercase tracking-tight bg-[#a63500]/10 text-[#a63500] px-2 py-0.5 rounded">Periculosidade</span>
-                  <span class="text-[10px] font-bold flex items-center gap-1 text-orange-500">
-                    <span class="material-symbols-outlined text-[12px]">warning</span>10 dias
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div class="text-center py-2 text-[11px] text-[#59413a] font-semibold">+ 4 processos · scroll pra ver</div>
-          </div>
-        </div>
-
-        <!-- Other cities collapsed -->
-        <div class="bg-white ambient-shadow-sm rounded-xl flex items-center justify-between px-4 py-3 cursor-pointer hover:bg-[#f3f4f5]/50 transition">
-          <div class="flex items-center gap-2">
-            <span class="material-symbols-outlined text-[#59413a] text-lg">chevron_right</span>
-            <span class="font-bold font-headline">Osasco</span>
-            <span class="text-xs font-bold bg-[#edeeef] text-[#59413a] px-2 py-0.5 rounded-full">3</span>
-          </div>
-          <button class="px-3 py-1 text-[10px] font-bold uppercase tracking-wider bg-[#a63500]/10 text-[#a63500] rounded-md">+ Rota</button>
-        </div>
-
-        <div class="bg-white ambient-shadow-sm rounded-xl flex items-center justify-between px-4 py-3 cursor-pointer hover:bg-[#f3f4f5]/50 transition">
-          <div class="flex items-center gap-2">
-            <span class="material-symbols-outlined text-[#59413a] text-lg">chevron_right</span>
-            <span class="font-bold font-headline">Itapevi</span>
-            <span class="text-xs font-bold bg-[#edeeef] text-[#59413a] px-2 py-0.5 rounded-full">4</span>
-          </div>
-          <button class="px-3 py-1 text-[10px] font-bold uppercase tracking-wider bg-[#a63500]/10 text-[#a63500] rounded-md">+ Rota</button>
-        </div>
-
-        <div class="bg-white ambient-shadow-sm rounded-xl flex items-center justify-between px-4 py-3 cursor-pointer hover:bg-[#f3f4f5]/50 transition">
-          <div class="flex items-center gap-2">
-            <span class="material-symbols-outlined text-[#59413a] text-lg">chevron_right</span>
-            <span class="font-bold font-headline">Guarulhos</span>
-            <span class="text-xs font-bold bg-[#edeeef] text-[#59413a] px-2 py-0.5 rounded-full">2</span>
-          </div>
-          <button class="px-3 py-1 text-[10px] font-bold uppercase tracking-wider bg-[#a63500]/10 text-[#a63500] rounded-md">+ Rota</button>
-        </div>
-
-        <div class="bg-white ambient-shadow-sm rounded-xl flex items-center justify-between px-4 py-3 cursor-pointer hover:bg-[#f3f4f5]/50 transition">
-          <div class="flex items-center gap-2">
-            <span class="material-symbols-outlined text-[#59413a] text-lg">chevron_right</span>
-            <span class="font-bold font-headline">Embu das Artes</span>
-            <span class="text-xs font-bold bg-[#edeeef] text-[#59413a] px-2 py-0.5 rounded-full">1</span>
-          </div>
-          <button class="px-3 py-1 text-[10px] font-bold uppercase tracking-wider bg-[#a63500]/10 text-[#a63500] rounded-md">+ Rota</button>
-        </div>
-
-      </div>
+      <div id="pool-list" class="space-y-2"></div>
     </section>
 
-    <!-- RIGHT PANEL: Week Slots 60% (7 cols) — Accordion (1 expanded at a time) -->
     <section class="col-span-7">
       <div class="flex items-baseline justify-between mb-4">
         <h2 class="text-lg font-bold font-headline">Sua semana</h2>
-        <span class="text-xs uppercase tracking-widest text-[#59413a]">5 paradas em 2 dias</span>
+        <span id="week-summary" class="text-xs uppercase tracking-widest text-[#59413a]">— paradas em — dias</span>
       </div>
-
-      <div class="bg-white ambient-shadow rounded-xl divide-y divide-[#edeeef]/80 overflow-hidden">
-
-        <!-- SEGUNDA - EXPANDIDA -->
-        <details open class="group">
-          <summary class="flex items-center justify-between px-5 py-4 cursor-pointer hover:bg-[#f3f4f5]/50 list-none transition">
-            <div class="flex items-center gap-3">
-              <span class="material-symbols-outlined text-[#a63500] group-open:rotate-90 transition-transform">chevron_right</span>
-              <div>
-                <div class="font-bold font-headline text-base">Segunda · 14/04/2026</div>
-                <div class="text-[11px] text-[#59413a]">Saída 09:00 · Término ~12:00</div>
-              </div>
-            </div>
-            <div class="flex items-center gap-3">
-              <span class="text-xs font-semibold text-[#191c1d]">2 paradas</span>
-              <span class="text-[9px] font-bold uppercase tracking-widest bg-[#edeeef] text-[#59413a] px-2 py-0.5 rounded">draft</span>
-            </div>
-          </summary>
-
-          <div class="px-5 pb-5 pt-1 bg-[#f8f9fa]/40">
-            <!-- Settings row -->
-            <div class="flex gap-6 mb-4 pb-3 border-b border-[#edeeef]/80">
-              <div class="flex items-center gap-1.5 text-xs">
-                <span class="material-symbols-outlined text-[#59413a] text-base">home</span>
-                <span class="text-[10px] uppercase tracking-wider text-[#59413a] font-semibold">Saída</span>
-                <span class="font-bold font-headline">09:00</span>
-              </div>
-              <div class="flex items-center gap-1.5 text-xs">
-                <span class="material-symbols-outlined text-[#59413a] text-base">timer</span>
-                <span class="text-[10px] uppercase tracking-wider text-[#59413a] font-semibold">Duração</span>
-                <span class="font-bold font-headline">1h</span>
-              </div>
-              <div class="flex items-center gap-1.5 text-xs">
-                <span class="material-symbols-outlined text-[#59413a] text-base">swap_horiz</span>
-                <span class="text-[10px] uppercase tracking-wider text-[#59413a] font-semibold">Buffer</span>
-                <span class="font-bold font-headline">30min</span>
-              </div>
-            </div>
-
-            <!-- Paradas -->
-            <div class="space-y-3 mb-4">
-              <div class="flex items-start gap-3">
-                <span class="material-symbols-outlined text-[#e0bfb5] text-base mt-2">drag_indicator</span>
-                <div class="flex items-center gap-2 px-3 py-1.5 bg-white border-2 border-[#a63500]/50 rounded-lg shadow-sm">
-                  <span class="material-symbols-outlined text-[#a63500] text-base">schedule</span>
-                  <span class="text-[#a63500] font-bold text-lg font-headline">09:00</span>
-                </div>
-                <div class="flex-1">
-                  <div class="font-bold text-sm font-headline">1001245-88 · Logística TransGlobal</div>
-                  <div class="flex items-center gap-1 text-xs text-[#59413a] mt-0.5">
-                    <span class="material-symbols-outlined text-[12px]">location_on</span>Av. Queiroz Filho, 1700 · Vila Leopoldina
-                  </div>
-                  <div class="flex items-center gap-2 mt-2">
-                    <span class="text-[9px] font-bold uppercase bg-orange-50 text-orange-600 px-2 py-0.5 rounded">Insalubridade</span>
-                    <span class="text-[10px] font-bold flex items-center gap-1 text-[#ba1a1a]">
-                      <span class="material-symbols-outlined text-[12px]">priority_high</span>Prazo: 3 dias
-                    </span>
-                  </div>
-                </div>
-              </div>
-              <div class="flex items-start gap-3">
-                <span class="material-symbols-outlined text-[#e0bfb5] text-base mt-2">drag_indicator</span>
-                <div class="flex items-center gap-2 px-3 py-1.5 bg-white border border-[#e0bfb5]/40 rounded-lg shadow-sm">
-                  <span class="material-symbols-outlined text-[#59413a] text-base">schedule</span>
-                  <span class="font-bold text-lg font-headline">10:30</span>
-                </div>
-                <div class="flex-1">
-                  <div class="font-bold text-sm font-headline">1003421-11 · TechSolutions</div>
-                  <div class="flex items-center gap-1 text-xs text-[#59413a] mt-0.5">
-                    <span class="material-symbols-outlined text-[12px]">location_on</span>Av. Pres. Altino, 2200 · Jaguaré
-                  </div>
-                  <div class="flex items-center gap-2 mt-2">
-                    <span class="text-[9px] font-bold uppercase bg-[#a63500]/10 text-[#a63500] px-2 py-0.5 rounded">Periculosidade</span>
-                    <span class="text-[10px] font-bold flex items-center gap-1 text-[#ba1a1a]">
-                      <span class="material-symbols-outlined text-[12px]">priority_high</span>Prazo: 5 dias
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div class="space-y-2">
-              <button class="w-full primary-gradient text-white py-3 rounded-xl font-bold flex items-center justify-center gap-3 ambient-shadow active:scale-[0.99] transition">
-                <span class="material-symbols-outlined">map</span>Abrir no Google Maps
-              </button>
-              <button class="w-full bg-[#a63500] text-white py-3 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-[#822800] active:scale-[0.99] transition">
-                Confirmar Rota <span class="material-symbols-outlined">arrow_forward</span>
-              </button>
-            </div>
-          </div>
-        </details>
-
-        <!-- TERÇA - VAZIA, COLAPSADA -->
-        <details class="group">
-          <summary class="flex items-center justify-between px-5 py-4 cursor-pointer hover:bg-[#f3f4f5]/50 list-none transition">
-            <div class="flex items-center gap-3">
-              <span class="material-symbols-outlined text-[#59413a] group-open:rotate-90 transition-transform">chevron_right</span>
-              <div>
-                <div class="font-bold font-headline text-base text-[#59413a]">Terça · 15/04/2026</div>
-                <div class="text-[11px] text-[#59413a]/70">livre</div>
-              </div>
-            </div>
-            <button class="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider bg-[#a63500]/10 text-[#a63500] hover:bg-[#a63500]/15 rounded-md transition flex items-center gap-1">
-              <span class="material-symbols-outlined text-[14px]">add</span>Adicionar
-            </button>
-          </summary>
-          <div class="px-5 pb-5 pt-1 dropzone-dashed mx-2 mb-2 rounded-lg">
-            <div class="text-center py-8 text-[#59413a]/70">
-              <span class="material-symbols-outlined text-4xl mb-2 opacity-50">add_location_alt</span>
-              <div class="text-sm font-semibold">Solte uma cidade aqui</div>
-              <div class="text-xs mt-1">ou arraste processos da esquerda</div>
-            </div>
-          </div>
-        </details>
-
-        <!-- QUARTA - PREENCHIDA, COLAPSADA -->
-        <details class="group">
-          <summary class="flex items-center justify-between px-5 py-4 cursor-pointer hover:bg-[#f3f4f5]/50 list-none transition">
-            <div class="flex items-center gap-3">
-              <span class="material-symbols-outlined text-[#59413a] group-open:rotate-90 transition-transform">chevron_right</span>
-              <div>
-                <div class="font-bold font-headline text-base">Quarta · 16/04/2026</div>
-                <div class="text-[11px] text-[#59413a]">Saída 09:00 · Término ~13:00 · Osasco</div>
-              </div>
-            </div>
-            <div class="flex items-center gap-3">
-              <span class="text-xs font-semibold text-[#191c1d]">3 paradas</span>
-              <span class="text-[9px] font-bold uppercase tracking-widest bg-[#edeeef] text-[#59413a] px-2 py-0.5 rounded">draft</span>
-            </div>
-          </summary>
-          <div class="px-5 pb-5 pt-1 bg-[#f8f9fa]/40">
-            <div class="flex gap-6 mb-4 pb-3 border-b border-[#edeeef]/80">
-              <div class="flex items-center gap-1.5 text-xs">
-                <span class="material-symbols-outlined text-[#59413a] text-base">home</span>
-                <span class="text-[10px] uppercase tracking-wider text-[#59413a] font-semibold">Saída</span>
-                <span class="font-bold font-headline">09:00</span>
-              </div>
-              <div class="flex items-center gap-1.5 text-xs">
-                <span class="material-symbols-outlined text-[#59413a] text-base">timer</span>
-                <span class="text-[10px] uppercase tracking-wider text-[#59413a] font-semibold">Duração</span>
-                <span class="font-bold font-headline">1h</span>
-              </div>
-              <div class="flex items-center gap-1.5 text-xs">
-                <span class="material-symbols-outlined text-[#59413a] text-base">swap_horiz</span>
-                <span class="text-[10px] uppercase tracking-wider text-[#59413a] font-semibold">Buffer</span>
-                <span class="font-bold font-headline">30min</span>
-              </div>
-            </div>
-            <div class="space-y-3 mb-4">
-              <div class="flex items-start gap-3">
-                <span class="material-symbols-outlined text-[#e0bfb5] text-base mt-2">drag_indicator</span>
-                <div class="flex items-center gap-2 px-3 py-1.5 bg-white border-2 border-[#a63500]/50 rounded-lg shadow-sm">
-                  <span class="material-symbols-outlined text-[#a63500] text-base">schedule</span>
-                  <span class="text-[#a63500] font-bold text-lg font-headline">09:00</span>
-                </div>
-                <div class="flex-1">
-                  <div class="font-bold text-sm font-headline">1001832-20 · Vendemmia Comercio</div>
-                  <div class="flex items-center gap-1 text-xs text-[#59413a] mt-0.5">
-                    <span class="material-symbols-outlined text-[12px]">location_on</span>Avenida Portugal, 325 · Itaqui · Osasco
-                  </div>
-                  <div class="flex items-center gap-2 mt-2">
-                    <span class="text-[9px] font-bold uppercase bg-[#a63500]/10 text-[#a63500] px-2 py-0.5 rounded">Periculosidade</span>
-                  </div>
-                </div>
-              </div>
-              <div class="flex items-start gap-3">
-                <span class="material-symbols-outlined text-[#e0bfb5] text-base mt-2">drag_indicator</span>
-                <div class="flex items-center gap-2 px-3 py-1.5 bg-white border border-[#e0bfb5]/40 rounded-lg shadow-sm">
-                  <span class="material-symbols-outlined text-[#59413a] text-base">schedule</span>
-                  <span class="font-bold text-lg font-headline">10:30</span>
-                </div>
-                <div class="flex-1">
-                  <div class="font-bold text-sm font-headline">1001455-88 · Indústrias Metalúrgicas</div>
-                  <div class="flex items-center gap-1 text-xs text-[#59413a] mt-0.5">
-                    <span class="material-symbols-outlined text-[12px]">location_on</span>Centro · Osasco
-                  </div>
-                  <div class="flex items-center gap-2 mt-2">
-                    <span class="text-[9px] font-bold uppercase bg-[#a63500]/10 text-[#a63500] px-2 py-0.5 rounded">Periculosidade</span>
-                  </div>
-                </div>
-              </div>
-              <div class="flex items-start gap-3">
-                <span class="material-symbols-outlined text-[#e0bfb5] text-base mt-2">drag_indicator</span>
-                <div class="flex items-center gap-2 px-3 py-1.5 bg-white border border-[#e0bfb5]/40 rounded-lg shadow-sm">
-                  <span class="material-symbols-outlined text-[#59413a] text-base">schedule</span>
-                  <span class="font-bold text-lg font-headline">12:00</span>
-                </div>
-                <div class="flex-1">
-                  <div class="font-bold text-sm font-headline">1002766-31 · Logística Osasco LTDA</div>
-                  <div class="flex items-center gap-1 text-xs text-[#59413a] mt-0.5">
-                    <span class="material-symbols-outlined text-[12px]">location_on</span>Vila Yara · Osasco
-                  </div>
-                  <div class="flex items-center gap-2 mt-2">
-                    <span class="text-[9px] font-bold uppercase bg-orange-50 text-orange-600 px-2 py-0.5 rounded">Insalubridade</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div class="space-y-2">
-              <button class="w-full primary-gradient text-white py-3 rounded-xl font-bold flex items-center justify-center gap-3 ambient-shadow active:scale-[0.99] transition">
-                <span class="material-symbols-outlined">map</span>Abrir no Google Maps
-              </button>
-              <button class="w-full bg-[#a63500] text-white py-3 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-[#822800] active:scale-[0.99] transition">
-                Confirmar Rota <span class="material-symbols-outlined">arrow_forward</span>
-              </button>
-            </div>
-          </div>
-        </details>
-
-        <!-- QUINTA - VAZIA, COLAPSADA -->
-        <details class="group">
-          <summary class="flex items-center justify-between px-5 py-4 cursor-pointer hover:bg-[#f3f4f5]/50 list-none transition">
-            <div class="flex items-center gap-3">
-              <span class="material-symbols-outlined text-[#59413a] group-open:rotate-90 transition-transform">chevron_right</span>
-              <div>
-                <div class="font-bold font-headline text-base text-[#59413a]">Quinta · 17/04/2026</div>
-                <div class="text-[11px] text-[#59413a]/70">livre</div>
-              </div>
-            </div>
-            <button class="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider bg-[#a63500]/10 text-[#a63500] hover:bg-[#a63500]/15 rounded-md transition flex items-center gap-1">
-              <span class="material-symbols-outlined text-[14px]">add</span>Adicionar
-            </button>
-          </summary>
-          <div class="px-5 pb-5 pt-1 dropzone-dashed mx-2 mb-2 rounded-lg">
-            <div class="text-center py-8 text-[#59413a]/70">
-              <span class="material-symbols-outlined text-4xl mb-2 opacity-50">add_location_alt</span>
-              <div class="text-sm font-semibold">Solte uma cidade aqui</div>
-              <div class="text-xs mt-1">ou arraste processos da esquerda</div>
-            </div>
-          </div>
-        </details>
-
-        <!-- SEXTA - VAZIA, COLAPSADA -->
-        <details class="group">
-          <summary class="flex items-center justify-between px-5 py-4 cursor-pointer hover:bg-[#f3f4f5]/50 list-none transition">
-            <div class="flex items-center gap-3">
-              <span class="material-symbols-outlined text-[#59413a] group-open:rotate-90 transition-transform">chevron_right</span>
-              <div>
-                <div class="font-bold font-headline text-base text-[#59413a]">Sexta · 18/04/2026</div>
-                <div class="text-[11px] text-[#59413a]/70">livre</div>
-              </div>
-            </div>
-            <button class="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider bg-[#a63500]/10 text-[#a63500] hover:bg-[#a63500]/15 rounded-md transition flex items-center gap-1">
-              <span class="material-symbols-outlined text-[14px]">add</span>Adicionar
-            </button>
-          </summary>
-          <div class="px-5 pb-5 pt-1 dropzone-dashed mx-2 mb-2 rounded-lg">
-            <div class="text-center py-8 text-[#59413a]/70">
-              <span class="material-symbols-outlined text-4xl mb-2 opacity-50">add_location_alt</span>
-              <div class="text-sm font-semibold">Solte uma cidade aqui</div>
-              <div class="text-xs mt-1">ou arraste processos da esquerda</div>
-            </div>
-          </div>
-        </details>
-
-      </div>
-
-      <!-- helper script: collapse others when one opens -->
-      <script>
-        document.querySelectorAll('details').forEach(d => {
-          d.addEventListener('toggle', e => {
-            if (d.open) {
-              document.querySelectorAll('details').forEach(other => {
-                if (other !== d) other.removeAttribute('open');
-              });
-            }
-          });
-        });
-      </script>
+      <div id="week-list" class="bg-white ambient-shadow rounded-xl divide-y divide-[#edeeef]/80 overflow-hidden"></div>
     </section>
-
   </div>
 </main>
 
+<!-- Modal: Envio em Massa -->
+<div id="modal-envio" class="hidden fixed inset-0 z-50 modal-fade">
+  <div class="absolute inset-0 bg-black/50"></div>
+  <div class="relative max-w-2xl mx-auto mt-20 bg-white rounded-2xl ambient-shadow overflow-hidden">
+    <div class="px-6 py-5 border-b border-[#edeeef] flex items-center justify-between">
+      <div>
+        <h3 class="text-xl font-bold font-headline" id="modal-title">Confirmar e enviar e-mails</h3>
+        <p class="text-sm text-[#59413a]" id="modal-subtitle"></p>
+      </div>
+      <button onclick="closeModal()" class="p-2 hover:bg-[#edeeef] rounded-full transition"><span class="material-symbols-outlined">close</span></button>
+    </div>
+    <div class="px-6 py-5 max-h-[60vh] overflow-y-auto">
+      <div class="bg-[#fff8f5] border border-[#a63500]/15 rounded-lg p-4 mb-4">
+        <div class="flex items-start gap-3">
+          <span class="material-symbols-outlined text-[#a63500]" style="font-variation-settings: 'FILL' 1;">info</span>
+          <div class="text-sm">
+            <div class="font-semibold mb-1">Ao confirmar, vai acontecer:</div>
+            <ol class="list-decimal list-inside space-y-0.5 text-[#59413a]">
+              <li>Cada parada vira uma perícia agendada (insere em <code class="text-[11px] bg-[#edeeef] px-1 rounded">pericias</code>)</li>
+              <li>Fase de cada processo muda automaticamente para <span class="font-semibold">'pericia'</span></li>
+              <li>E-mails marcados abaixo serão enviados aos advogados/RH</li>
+            </ol>
+          </div>
+        </div>
+      </div>
+      <div id="modal-paradas-list" class="space-y-3"></div>
+    </div>
+    <div class="px-6 py-4 border-t border-[#edeeef] bg-[#f8f9fa] flex items-center justify-between">
+      <button onclick="closeModal()" class="px-4 py-2 text-sm font-semibold text-[#59413a] hover:text-[#191c1d]">Cancelar</button>
+      <button id="modal-confirm-btn" onclick="confirmRotaWithEmails()" class="px-6 py-2.5 bg-[#a63500] text-white font-bold rounded-lg hover:bg-[#822800] transition flex items-center gap-2">
+        <span class="material-symbols-outlined text-base">check_circle</span>
+        <span id="modal-confirm-text">Confirmar rota e enviar 0 e-mails</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast container -->
+<div id="toast-container" class="fixed bottom-6 right-6 z-50 space-y-2"></div>
+
+<script>
+// ==================== STATE ====================
+const initialPool = {
+  'sao-paulo': { name: 'São Paulo', processes: [
+    { id: 'p1',  cnj: '1001245-88.2023.5.02.0002', empresa: 'Logística TransGlobal S.A.',  endereco: 'Av. Queiroz Filho, 1700 · Vila Leopoldina', tipo: 'Insalubridade',  prazo: 3 },
+    { id: 'p2',  cnj: '1003421-11.2023.5.02.0002', empresa: 'TechSolutions Informática',    endereco: 'Av. Pres. Altino, 2200 · Jaguaré',          tipo: 'Periculosidade', prazo: 5 },
+    { id: 'p3',  cnj: '0000456-45.2024.5.02.0089', empresa: 'Supermercados Preço Justo',    endereco: 'Rua Butantã, 450 · Pinheiros',              tipo: 'Insalubridade',  prazo: 19 },
+    { id: 'p4',  cnj: '1002199-77.2024.5.02.0011', empresa: 'Construtora Horizonte SP',     endereco: 'Rua da Lapa, 800 · Lapa',                   tipo: 'Periculosidade', prazo: 10 },
+    { id: 'p5',  cnj: '1004567-89.2024.5.02.0033', empresa: 'Indústrias Mooca',             endereco: 'Rua Mooca, 1200 · Mooca',                   tipo: 'Insalubridade',  prazo: 25 },
+    { id: 'p6',  cnj: '1005678-12.2024.5.02.0044', empresa: 'Comércio Tatuapé',             endereco: 'Av. Tatuapé, 500 · Tatuapé',                tipo: 'Periculosidade', prazo: 30 },
+    { id: 'p7',  cnj: '1006789-34.2024.5.02.0055', empresa: 'Logística Penha',              endereco: 'Rua Penha, 100 · Penha',                    tipo: 'Insalubridade',  prazo: 15 },
+    { id: 'p8',  cnj: '1007890-56.2024.5.02.0066', empresa: 'Serviços Centro',              endereco: 'Av. Centro, 50 · Sé',                       tipo: 'Periculosidade', prazo: 8 },
+  ]},
+  'osasco':    { name: 'Osasco',    processes: [
+    { id: 'p9',  cnj: '1001832-20.2025.5.02.0511', empresa: 'Vendemmia Comercio',           endereco: 'Avenida Portugal, 325 · Itaqui',            tipo: 'Periculosidade', prazo: 7 },
+    { id: 'p10', cnj: '1001455-88.2024.5.02.0512', empresa: 'Indústrias Metalúrgicas',      endereco: 'Centro · Osasco',                            tipo: 'Periculosidade', prazo: 12 },
+    { id: 'p11', cnj: '1002766-31.2024.5.02.0513', empresa: 'Logística Osasco LTDA',        endereco: 'Vila Yara · Osasco',                         tipo: 'Insalubridade',  prazo: 18 },
+  ]},
+  'itapevi':   { name: 'Itapevi',   processes: [
+    { id: 'p12', cnj: '1003001-12.2024.5.02.0411', empresa: 'Mercado Itapevi',              endereco: 'Centro · Itapevi',                           tipo: 'Insalubridade',  prazo: 22 },
+    { id: 'p13', cnj: '1003002-13.2024.5.02.0412', empresa: 'Distribuidora Y',              endereco: 'Vila Z · Itapevi',                           tipo: 'Periculosidade', prazo: 9 },
+    { id: 'p14', cnj: '1003003-14.2024.5.02.0413', empresa: 'Indústria W',                  endereco: 'Bairro K · Itapevi',                         tipo: 'Insalubridade',  prazo: 14 },
+    { id: 'p15', cnj: '1003004-15.2024.5.02.0414', empresa: 'Serviços L',                   endereco: 'Av. M · Itapevi',                            tipo: 'Periculosidade', prazo: 6 },
+  ]},
+  'guarulhos': { name: 'Guarulhos', processes: [
+    { id: 'p16', cnj: '1004001-21.2024.5.02.0211', empresa: 'Aero Logística',               endereco: 'Próx. Aeroporto · Guarulhos',                tipo: 'Periculosidade', prazo: 4 },
+    { id: 'p17', cnj: '1004002-22.2024.5.02.0212', empresa: 'Comércio GRU',                 endereco: 'Centro · Guarulhos',                         tipo: 'Insalubridade',  prazo: 20 },
+  ]},
+  'embu':      { name: 'Embu das Artes', processes: [
+    { id: 'p18', cnj: '1005001-31.2024.5.02.0311', empresa: 'Artesanato Embu',              endereco: 'Centro · Embu das Artes',                    tipo: 'Insalubridade',  prazo: 28 },
+  ]},
+};
+
+const state = {
+  pool: structuredClone(initialPool),
+  expandedCities: new Set(['sao-paulo']),
+  days: [
+    { key: 'segunda', label: 'Segunda', date: '14/04/2026', paradas: [], saida: '09:00', duracao: 60, buffer: 30, status: 'empty' },
+    { key: 'terca',   label: 'Terça',   date: '15/04/2026', paradas: [], saida: '09:00', duracao: 60, buffer: 30, status: 'empty' },
+    { key: 'quarta',  label: 'Quarta',  date: '16/04/2026', paradas: [], saida: '09:00', duracao: 60, buffer: 30, status: 'empty' },
+    { key: 'quinta',  label: 'Quinta',  date: '17/04/2026', paradas: [], saida: '09:00', duracao: 60, buffer: 30, status: 'empty' },
+    { key: 'sexta',   label: 'Sexta',   date: '18/04/2026', paradas: [], saida: '09:00', duracao: 60, buffer: 30, status: 'empty' },
+  ],
+  expandedDay: 'segunda',
+  modalDayKey: null,
+};
+
+// ==================== HELPERS ====================
+const $ = (sel) => document.querySelector(sel);
+const html = (s) => s.replace(/^\s+/gm, '').replace(/\n/g, '');
+const findProcess = (id) => {
+  for (const c of Object.values(state.pool)) { const p = c.processes.find(p => p.id === id); if (p) return p; }
+  for (const d of state.days) { const p = d.paradas.find(p => p.id === id); if (p) return p; }
+  return null;
+};
+const findCityKey = (id) => {
+  for (const [k, c] of Object.entries(state.pool)) { if (c.processes.some(p => p.id === id)) return k; }
+  return null;
+};
+const totalPool = () => Object.values(state.pool).reduce((s, c) => s + c.processes.length, 0);
+const totalParadas = () => state.days.reduce((s, d) => s + d.paradas.length, 0);
+const daysWithParadas = () => state.days.filter(d => d.paradas.length > 0).length;
+
+const minutesToTime = (mins) => `${String(Math.floor(mins/60)).padStart(2,'0')}:${String(mins%60).padStart(2,'0')}`;
+const timeToMinutes = (t) => { const [h,m] = t.split(':').map(Number); return h*60+m; };
+const recalcHorarios = (day) => {
+  const startMin = timeToMinutes(day.saida);
+  const incr = day.duracao + day.buffer;
+  day.paradas.forEach((p, i) => { p.hora_inicio = minutesToTime(startMin + i*incr); });
+};
+const computedTermino = (day) => {
+  if (!day.paradas.length) return '';
+  const startMin = timeToMinutes(day.saida);
+  const totalMin = startMin + day.paradas.length * day.duracao + (day.paradas.length-1) * day.buffer;
+  return minutesToTime(totalMin);
+};
+
+const tipoBadge = (tipo) => tipo === 'Insalubridade'
+  ? '<span class="text-[9px] font-bold uppercase bg-orange-50 text-orange-600 px-2 py-0.5 rounded">Insalubridade</span>'
+  : '<span class="text-[9px] font-bold uppercase bg-[#a63500]/10 text-[#a63500] px-2 py-0.5 rounded">Periculosidade</span>';
+const prazoBadge = (prazo) => {
+  if (prazo <= 7)  return `<span class="text-[10px] font-bold flex items-center gap-1 text-[#ba1a1a]"><span class="material-symbols-outlined text-[12px]">priority_high</span>${prazo} dias</span>`;
+  if (prazo <= 15) return `<span class="text-[10px] font-bold flex items-center gap-1 text-orange-500"><span class="material-symbols-outlined text-[12px]">warning</span>${prazo} dias</span>`;
+  return `<span class="text-[10px] font-bold flex items-center gap-1 text-green-600"><span class="material-symbols-outlined text-[12px]">check_circle</span>${prazo} dias</span>`;
+};
+
+// ==================== RENDER POOL ====================
+function renderPool() {
+  const container = $('#pool-list');
+  $('#pool-count').textContent = `${totalPool()} perícias`;
+
+  container.innerHTML = '';
+  for (const [key, city] of Object.entries(state.pool)) {
+    const expanded = state.expandedCities.has(key);
+    const card = document.createElement('div');
+    card.className = 'bg-white ambient-shadow-sm rounded-xl';
+
+    const header = document.createElement('div');
+    header.className = 'flex items-center justify-between px-4 py-3 cursor-pointer hover:bg-[#f3f4f5]/50 transition';
+    header.innerHTML = html(`
+      <div class="flex items-center gap-2">
+        <span class="material-symbols-outlined text-[#59413a] text-lg">${expanded ? 'expand_more' : 'chevron_right'}</span>
+        <span class="font-bold font-headline">${city.name}</span>
+        <span class="text-xs font-bold bg-[#edeeef] text-[#59413a] px-2 py-0.5 rounded-full">${city.processes.length}</span>
+      </div>
+      <button class="px-3 py-1 text-[10px] font-bold uppercase tracking-wider bg-[#a63500]/10 text-[#a63500] hover:bg-[#a63500]/15 rounded-md transition" data-action="rota-cidade" data-city="${key}">+ Rota</button>
+    `);
+    header.addEventListener('click', (e) => {
+      if (e.target.closest('[data-action="rota-cidade"]')) return;
+      if (expanded) state.expandedCities.delete(key); else state.expandedCities.add(key);
+      renderPool();
+    });
+    card.appendChild(header);
+
+    if (expanded && city.processes.length) {
+      const list = document.createElement('div');
+      list.className = 'divide-y divide-[#edeeef]/60 px-2 pb-2 max-h-[480px] overflow-y-auto';
+      city.processes.forEach(p => {
+        const row = document.createElement('div');
+        row.className = 'draggable flex items-start gap-3 px-3 py-3 rounded-lg transition';
+        row.draggable = true;
+        row.dataset.processId = p.id;
+        row.innerHTML = html(`
+          <span class="material-symbols-outlined text-[#e0bfb5] text-base mt-0.5">drag_indicator</span>
+          <div class="flex-1 min-w-0">
+            <div class="font-bold text-sm font-headline">${p.cnj}</div>
+            <div class="text-xs text-[#59413a]">${p.empresa}</div>
+            <div class="flex items-center gap-1 text-[11px] text-[#59413a] mt-1">
+              <span class="material-symbols-outlined text-[12px]">location_on</span>${p.endereco}
+            </div>
+            <div class="flex items-center gap-2 mt-2">${tipoBadge(p.tipo)}${prazoBadge(p.prazo)}</div>
+          </div>
+        `);
+        row.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/process-id', p.id); row.classList.add('dragging'); });
+        row.addEventListener('dragend', () => row.classList.remove('dragging'));
+        list.appendChild(row);
+      });
+      card.appendChild(list);
+    } else if (expanded) {
+      const empty = document.createElement('div');
+      empty.className = 'px-4 pb-4 text-xs text-[#59413a]/60 italic';
+      empty.textContent = 'Todos os processos já estão alocados em algum dia.';
+      card.appendChild(empty);
+    }
+    container.appendChild(card);
+  }
+
+  // Event delegation: + Rota button
+  container.querySelectorAll('[data-action="rota-cidade"]').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      addCityToNextEmptyDay(btn.dataset.city);
+    });
+  });
+}
+
+// ==================== RENDER WEEK ====================
+function renderWeek() {
+  $('#week-summary').textContent = `${totalParadas()} paradas em ${daysWithParadas()} dias`;
+  const container = $('#week-list');
+  container.innerHTML = '';
+
+  state.days.forEach((day) => {
+    const isExpanded = state.expandedDay === day.key;
+    recalcHorarios(day);
+    const row = document.createElement('div');
+    row.className = 'day-row';
+    row.dataset.dayKey = day.key;
+
+    const summary = renderDaySummary(day, isExpanded);
+    row.appendChild(summary);
+    if (isExpanded) row.appendChild(renderDayBody(day));
+
+    // Drop handlers on the whole row
+    row.addEventListener('dragover', (e) => { e.preventDefault(); row.classList.add('drag-over'); });
+    row.addEventListener('dragleave', (e) => { if (!row.contains(e.relatedTarget)) row.classList.remove('drag-over'); });
+    row.addEventListener('drop', (e) => {
+      e.preventDefault(); row.classList.remove('drag-over');
+      const pid = e.dataTransfer.getData('text/process-id');
+      if (pid) handleDropOnDay(pid, day.key);
+    });
+
+    container.appendChild(row);
+  });
+}
+
+function renderDaySummary(day, isExpanded) {
+  const div = document.createElement('div');
+  div.className = 'flex items-center justify-between px-5 py-4 cursor-pointer hover:bg-[#f3f4f5]/50 transition';
+  const filled = day.paradas.length > 0;
+  const cidades = [...new Set(day.paradas.map(p => p.cidade))].join(', ');
+  const subInfo = filled
+    ? `Saída ${day.saida} · Término ~${computedTermino(day)}${cidades ? ' · ' + cidades : ''}`
+    : 'livre';
+  const rightSide = filled
+    ? `<span class="text-xs font-semibold text-[#191c1d]">${day.paradas.length} ${day.paradas.length === 1 ? 'parada' : 'paradas'}</span>
+       <span class="text-[9px] font-bold uppercase tracking-widest ${day.status === 'confirmada' ? 'bg-green-100 text-green-700' : 'bg-[#edeeef] text-[#59413a]'} px-2 py-0.5 rounded">${day.status === 'confirmada' ? 'confirmada' : 'draft'}</span>`
+    : `<button data-action="expand-day" class="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider bg-[#a63500]/10 text-[#a63500] hover:bg-[#a63500]/15 rounded-md transition flex items-center gap-1">
+         <span class="material-symbols-outlined text-[14px]">add</span>Adicionar
+       </button>`;
+
+  div.innerHTML = html(`
+    <div class="flex items-center gap-3">
+      <span class="material-symbols-outlined text-[#59413a] transition-transform" style="${isExpanded ? 'transform:rotate(90deg);color:#a63500;' : ''}">chevron_right</span>
+      <div>
+        <div class="font-bold font-headline text-base ${filled ? '' : 'text-[#59413a]'}">${day.label} · ${day.date}</div>
+        <div class="text-[11px] ${filled ? 'text-[#59413a]' : 'text-[#59413a]/70'} drop-hint">${subInfo}</div>
+      </div>
+    </div>
+    <div class="flex items-center gap-3">${rightSide}</div>
+  `);
+  div.addEventListener('click', (e) => {
+    if (e.target.closest('[data-action="expand-day"]')) { state.expandedDay = day.key; renderWeek(); return; }
+    state.expandedDay = isExpanded ? null : day.key;
+    renderWeek();
+  });
+  return div;
+}
+
+function renderDayBody(day) {
+  const div = document.createElement('div');
+  div.className = 'px-5 pb-5 pt-1';
+
+  if (day.paradas.length === 0) {
+    div.innerHTML = html(`
+      <div class="dropzone-dashed rounded-lg text-center py-10 text-[#59413a]/70 mt-2">
+        <span class="material-symbols-outlined text-4xl mb-2 opacity-50">add_location_alt</span>
+        <div class="text-sm font-semibold">Solte uma cidade ou processo aqui</div>
+        <div class="text-xs mt-1">arraste da lista à esquerda</div>
+      </div>
+    `);
+    return div;
+  }
+
+  // Settings row
+  div.innerHTML = html(`
+    <div class="flex gap-6 mb-4 pb-3 border-b border-[#edeeef]/80 bg-[#f8f9fa]/40 -mx-5 px-5 py-3">
+      <div class="flex items-center gap-1.5 text-xs"><span class="material-symbols-outlined text-[#59413a] text-base">home</span><span class="text-[10px] uppercase tracking-wider text-[#59413a] font-semibold">Saída</span><input type="time" value="${day.saida}" data-edit="saida" data-day="${day.key}" class="font-bold font-headline bg-transparent w-20"></div>
+      <div class="flex items-center gap-1.5 text-xs"><span class="material-symbols-outlined text-[#59413a] text-base">timer</span><span class="text-[10px] uppercase tracking-wider text-[#59413a] font-semibold">Duração (min)</span><input type="number" value="${day.duracao}" data-edit="duracao" data-day="${day.key}" min="15" step="15" class="font-bold font-headline bg-transparent w-14"></div>
+      <div class="flex items-center gap-1.5 text-xs"><span class="material-symbols-outlined text-[#59413a] text-base">swap_horiz</span><span class="text-[10px] uppercase tracking-wider text-[#59413a] font-semibold">Buffer (min)</span><input type="number" value="${day.buffer}" data-edit="buffer" data-day="${day.key}" min="0" step="5" class="font-bold font-headline bg-transparent w-14"></div>
+    </div>
+  `);
+
+  // Paradas
+  const list = document.createElement('div');
+  list.className = 'space-y-3 mb-4';
+  day.paradas.forEach((p, idx) => {
+    const isFirst = idx === 0;
+    const item = document.createElement('div');
+    item.className = 'flex items-start gap-3';
+    item.innerHTML = html(`
+      <span class="material-symbols-outlined text-[#e0bfb5] text-base mt-2">drag_indicator</span>
+      <div class="flex items-center gap-2 px-3 py-1.5 bg-white ${isFirst ? 'border-2 border-[#a63500]/50' : 'border border-[#e0bfb5]/40'} rounded-lg shadow-sm">
+        <span class="material-symbols-outlined ${isFirst ? 'text-[#a63500]' : 'text-[#59413a]'} text-base">schedule</span>
+        <span class="${isFirst ? 'text-[#a63500]' : ''} font-bold text-lg font-headline">${p.hora_inicio}</span>
+      </div>
+      <div class="flex-1">
+        <div class="font-bold text-sm font-headline">${p.cnj.split('.')[0]} · ${p.empresa}</div>
+        <div class="flex items-center gap-1 text-xs text-[#59413a] mt-0.5">
+          <span class="material-symbols-outlined text-[12px]">location_on</span>${p.endereco}
+        </div>
+        <div class="flex items-center gap-2 mt-2">${tipoBadge(p.tipo)}${prazoBadge(p.prazo)}</div>
+      </div>
+      <button data-action="remove-parada" data-day="${day.key}" data-pid="${p.id}" title="Remover" class="p-1.5 hover:bg-[#ffdad6] rounded transition">
+        <span class="material-symbols-outlined text-[#ba1a1a] text-[16px]">close</span>
+      </button>
+    `);
+    list.appendChild(item);
+  });
+  div.appendChild(list);
+
+  // Action buttons
+  const actions = document.createElement('div');
+  actions.className = 'space-y-2';
+  const isConfirmed = day.status === 'confirmada';
+  actions.innerHTML = html(`
+    <button data-action="open-maps" data-day="${day.key}" class="w-full primary-gradient text-white py-3 rounded-xl font-bold flex items-center justify-center gap-3 ambient-shadow active:scale-[0.99] transition">
+      <span class="material-symbols-outlined">map</span>Abrir no Google Maps
+    </button>
+    ${isConfirmed
+      ? `<div class="w-full bg-green-50 text-green-700 py-3 rounded-xl font-bold flex items-center justify-center gap-2 border border-green-200">
+           <span class="material-symbols-outlined">verified</span>Rota confirmada
+         </div>`
+      : `<button data-action="confirm-rota" data-day="${day.key}" class="w-full bg-[#a63500] text-white py-3 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-[#822800] active:scale-[0.99] transition">
+           Confirmar Rota <span class="material-symbols-outlined">arrow_forward</span>
+         </button>`
+    }
+  `);
+  div.appendChild(actions);
+
+  // Bind events
+  div.querySelectorAll('[data-edit]').forEach(input => {
+    input.addEventListener('change', (e) => {
+      const d = state.days.find(d => d.key === input.dataset.day);
+      const field = input.dataset.edit;
+      d[field] = field === 'saida' ? input.value : Number(input.value);
+      recalcHorarios(d);
+      renderWeek();
+    });
+  });
+  div.querySelectorAll('[data-action="remove-parada"]').forEach(btn => {
+    btn.addEventListener('click', () => removeParadaFromDay(btn.dataset.day, btn.dataset.pid));
+  });
+  div.querySelectorAll('[data-action="open-maps"]').forEach(btn => {
+    btn.addEventListener('click', () => openMaps(btn.dataset.day));
+  });
+  div.querySelectorAll('[data-action="confirm-rota"]').forEach(btn => {
+    btn.addEventListener('click', () => openConfirmModal(btn.dataset.day));
+  });
+  return div;
+}
+
+// ==================== ACTIONS ====================
+function handleDropOnDay(processId, dayKey) {
+  const cityKey = findCityKey(processId);
+  if (!cityKey) { toast('Processo não encontrado no pool', 'error'); return; }
+  const city = state.pool[cityKey];
+  const idx = city.processes.findIndex(p => p.id === processId);
+  const proc = city.processes.splice(idx, 1)[0];
+  proc.cidade = city.name;
+  const day = state.days.find(d => d.key === dayKey);
+  day.paradas.push(proc);
+  day.status = 'draft';
+  state.expandedDay = dayKey;
+  recalcHorarios(day);
+  toast(`Processo adicionado a ${day.label}`, 'success');
+  renderPool();
+  renderWeek();
+}
+
+function removeParadaFromDay(dayKey, processId) {
+  const day = state.days.find(d => d.key === dayKey);
+  const idx = day.paradas.findIndex(p => p.id === processId);
+  if (idx === -1) return;
+  const proc = day.paradas.splice(idx, 1)[0];
+  // find original city
+  const cityKey = Object.keys(initialPool).find(k => initialPool[k].processes.some(p => p.id === processId));
+  if (cityKey) state.pool[cityKey].processes.push(proc);
+  if (day.paradas.length === 0) day.status = 'empty';
+  toast(`Processo devolvido ao pool`, 'info');
+  renderPool();
+  renderWeek();
+}
+
+function addCityToNextEmptyDay(cityKey) {
+  const city = state.pool[cityKey];
+  if (!city.processes.length) { toast(`${city.name} não tem processos no pool`, 'info'); return; }
+  const emptyDay = state.days.find(d => d.paradas.length === 0);
+  if (!emptyDay) { toast('Todos os dias da semana já têm rota — adicione manualmente.', 'error'); return; }
+  // Move all city processes to emptyDay
+  const moved = city.processes.length;
+  city.processes.forEach(p => { p.cidade = city.name; emptyDay.paradas.push(p); });
+  city.processes = [];
+  emptyDay.status = 'draft';
+  state.expandedDay = emptyDay.key;
+  recalcHorarios(emptyDay);
+  toast(`${moved} processos de ${city.name} → ${emptyDay.label}`, 'success');
+  renderPool();
+  renderWeek();
+}
+
+function openMaps(dayKey) {
+  const day = state.days.find(d => d.key === dayKey);
+  const partida = encodeURIComponent('Condominio Golf Village, São Paulo');
+  const waypoints = day.paradas.map(p => encodeURIComponent(p.endereco)).join('|');
+  const url = `https://www.google.com/maps/dir/?api=1&origin=${partida}&waypoints=${waypoints}`;
+  window.open(url, '_blank');
+}
+
+// ==================== CONFIRM + ENVIO MASSA ====================
+function openConfirmModal(dayKey) {
+  state.modalDayKey = dayKey;
+  const day = state.days.find(d => d.key === dayKey);
+  $('#modal-title').textContent = `Confirmar rota de ${day.label} · ${day.date}`;
+  $('#modal-subtitle').textContent = `${day.paradas.length} perícias agendadas · saída ${day.saida}`;
+  const list = $('#modal-paradas-list');
+  list.innerHTML = '';
+  day.paradas.forEach(p => {
+    const sampleEmails = `adv-autor@${p.empresa.toLowerCase().split(' ')[0]}.adv.br, adv-reu@${p.empresa.toLowerCase().split(' ')[0]}.com.br, rh@${p.empresa.toLowerCase().split(' ')[0]}.com.br`;
+    const row = document.createElement('div');
+    row.className = 'border border-[#e0bfb5]/30 rounded-lg p-4';
+    row.innerHTML = html(`
+      <div class="flex items-start gap-3">
+        <input type="checkbox" checked data-email-pid="${p.id}" class="mt-1 w-4 h-4 accent-[#a63500]">
+        <div class="flex-1">
+          <div class="font-bold text-sm font-headline">${p.hora_inicio} · ${p.cnj.split('.')[0]} · ${p.empresa}</div>
+          <div class="text-xs text-[#59413a] mt-0.5">${p.endereco}</div>
+          <div class="text-[11px] text-[#59413a] mt-2">
+            <span class="font-semibold uppercase tracking-wider text-[10px]">Destinatários:</span>
+            <span class="text-[#191c1d]">${sampleEmails}</span>
+          </div>
+        </div>
+      </div>
+    `);
+    list.appendChild(row);
+  });
+  // bind checkbox count update
+  list.querySelectorAll('[data-email-pid]').forEach(cb => {
+    cb.addEventListener('change', updateModalCount);
+  });
+  updateModalCount();
+  $('#modal-envio').classList.remove('hidden');
+}
+
+function updateModalCount() {
+  const count = $('#modal-paradas-list').querySelectorAll('[data-email-pid]:checked').length;
+  $('#modal-confirm-text').textContent = `Confirmar rota e enviar ${count} ${count === 1 ? 'e-mail' : 'e-mails'}`;
+}
+
+function closeModal() {
+  $('#modal-envio').classList.add('hidden');
+  state.modalDayKey = null;
+}
+
+function confirmRotaWithEmails() {
+  const day = state.days.find(d => d.key === state.modalDayKey);
+  const sent = $('#modal-paradas-list').querySelectorAll('[data-email-pid]:checked').length;
+  day.status = 'confirmada';
+  closeModal();
+  toast(`✓ Rota de ${day.label} confirmada · ${sent} e-mails enviados · ${day.paradas.length} perícias agora em fase 'pericia'`, 'success');
+  renderWeek();
+}
+
+// ==================== TOAST ====================
+function toast(msg, type = 'info') {
+  const colors = { success: 'bg-green-600', error: 'bg-[#ba1a1a]', info: 'bg-[#191c1d]' };
+  const t = document.createElement('div');
+  t.className = `toast-enter ${colors[type]} text-white px-4 py-3 rounded-lg ambient-shadow text-sm max-w-md`;
+  t.textContent = msg;
+  $('#toast-container').appendChild(t);
+  setTimeout(() => t.remove(), 4500);
+}
+
+// ==================== INIT ====================
+renderPool();
+renderWeek();
+toast('Mockup interativo. Arraste processos da esquerda pros dias →', 'info');
+</script>
 </body>
 </html>
