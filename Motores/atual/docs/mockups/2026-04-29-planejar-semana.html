@@ -84,13 +84,16 @@
 
   <!-- Tabs -->
   <div class="flex border-b border-[#e1e3e4] mb-6">
-    <button class="px-6 py-3 text-[#a63500] font-bold border-b-2 border-[#a63500] flex items-center gap-2 font-headline text-sm">
+    <button id="tab-btn-planejar" onclick="switchTab('planejar')" class="px-6 py-3 text-[#a63500] font-bold border-b-2 border-[#a63500] flex items-center gap-2 font-headline text-sm">
       <span class="material-symbols-outlined text-base">edit_calendar</span>Planejar Semana
     </button>
-    <button class="px-6 py-3 text-[#59413a] font-medium hover:text-[#191c1d] flex items-center gap-2 font-headline text-sm">
+    <button id="tab-btn-salvas" onclick="switchTab('salvas')" class="px-6 py-3 text-[#59413a] font-medium hover:text-[#191c1d] flex items-center gap-2 font-headline text-sm">
       <span class="material-symbols-outlined text-base">history</span>Rotas Salvas
     </button>
   </div>
+
+  <!-- ============== TAB: PLANEJAR SEMANA ============== -->
+  <div id="tab-planejar">
 
   <!-- Week selector -->
   <div class="flex items-center justify-between bg-white ambient-shadow rounded-xl px-6 py-4 mb-6">
@@ -132,6 +135,17 @@
       </div>
       <div id="week-list" class="bg-white ambient-shadow rounded-xl divide-y divide-[#edeeef]/80 overflow-hidden"></div>
     </section>
+  </div>
+  </div><!-- end tab-planejar -->
+
+  <!-- ============== TAB: ROTAS SALVAS ============== -->
+  <div id="tab-salvas" class="hidden">
+    <div class="flex items-baseline justify-between mb-4">
+      <h2 class="text-2xl font-extrabold tracking-tight font-headline">Rotas Salvas</h2>
+      <span id="saved-count" class="text-xs uppercase tracking-widest text-[#59413a]">— rotas</span>
+    </div>
+    <div id="saved-routes-list" class="bg-white ambient-shadow rounded-xl overflow-hidden mb-6"></div>
+    <div id="saved-route-details"></div>
   </div>
 </main>
 
@@ -226,6 +240,25 @@ const state = {
   ],
   expandedDay: 'segunda',
   modalDayKey: null,
+  activeTab: 'planejar',
+  selectedSavedRoute: 'sr1',
+  savedRoutes: [
+    { id: 'sr1', dayKey: null, label: 'Rota 10/04/2026', date: '10/04/2026', status: 'concluida', createdAt: '08/04/2026',
+      paradas: [
+        { hora_inicio: '09:00', cnj: '1010001-12.2024.5.02.0001', empresa: 'Justiça Federal — Seção Judiciária', endereco: 'Av. Rio Branco, 243 · Centro · Rio de Janeiro', cidade: 'Rio de Janeiro', tipo: 'Periculosidade', prazo: 0 },
+        { hora_inicio: '11:30', cnj: '2020002-23.2024.5.02.0002', empresa: 'TRT 1ª Região',                         endereco: 'Av. Pres. Antônio Carlos, 251 · Centro · Rio de Janeiro', cidade: 'Rio de Janeiro', tipo: 'Insalubridade',  prazo: 0 },
+        { hora_inicio: '15:00', cnj: '3030003-34.2024.5.02.0003', empresa: 'Fórum Central da Comarca da Capital',  endereco: 'Av. Erasmo Braga, 115 · Centro · Rio de Janeiro',         cidade: 'Rio de Janeiro', tipo: 'Periculosidade', prazo: 0 },
+      ]
+    },
+    { id: 'sr2', dayKey: null, label: 'Rota Norte', date: '08/04/2026', status: 'concluida', createdAt: '01/04/2026',
+      paradas: [
+        { hora_inicio: '08:00', cnj: '4040001-21.2024.5.02.0211', empresa: 'Aero Logística', endereco: 'Próx. Aeroporto · Guarulhos', cidade: 'Guarulhos', tipo: 'Periculosidade', prazo: 0 },
+        { hora_inicio: '10:00', cnj: '4040002-22.2024.5.02.0212', empresa: 'Comércio GRU',   endereco: 'Centro · Guarulhos',          cidade: 'Guarulhos', tipo: 'Insalubridade',  prazo: 0 },
+        { hora_inicio: '13:00', cnj: '5050001-31.2024.5.02.0321', empresa: 'Indústrias Cajamar', endereco: 'R. Cajamar, 50 · Cajamar', cidade: 'Cajamar', tipo: 'Periculosidade', prazo: 0 },
+        { hora_inicio: '15:30', cnj: '6060001-41.2024.5.02.0411', empresa: 'Distribuidora Itapevi', endereco: 'R. Itapevi, 75 · Itapevi', cidade: 'Itapevi', tipo: 'Insalubridade', prazo: 0 },
+      ]
+    },
+  ],
 };
 
 // ==================== HELPERS ====================
@@ -627,6 +660,7 @@ function confirmAndSend() {
   const previouslyConfirmed = day.status === 'confirmada';
   day.status = 'confirmada';
   day.emailsPending = 0;
+  pushDayToSavedRoutes(day);
   closeModal();
   if (previouslyConfirmed) {
     toast(`✓ ${sent} e-mails enviados pra ${day.label}`, 'success');
@@ -641,9 +675,26 @@ function confirmAndDefer() {
   const pending = $('#modal-paradas-list').querySelectorAll('[data-email-pid]:checked').length;
   day.status = 'confirmada';
   day.emailsPending = pending;
+  pushDayToSavedRoutes(day);
   closeModal();
-  toast(`✓ Rota de ${day.label} confirmada · ${pending} e-mails ficaram pendentes pra envio depois · perícias em fase 'pericia'`, 'info');
+  toast(`✓ Rota de ${day.label} confirmada · ${pending} e-mails pendentes · perícias em fase 'pericia'`, 'info');
   renderWeek();
+}
+
+function pushDayToSavedRoutes(day) {
+  const cidades = [...new Set(day.paradas.map(p => p.cidade))];
+  const data = {
+    id: 'sr_' + day.key,
+    dayKey: day.key,
+    label: `Rota ${day.label} ${day.date.split('/').slice(0,2).join('/')}`,
+    date: day.date,
+    status: day.emailsPending > 0 ? 'planejada' : 'confirmada',
+    createdAt: new Date().toLocaleDateString('pt-BR'),
+    paradas: day.paradas.map(p => ({...p})),
+  };
+  const existing = state.savedRoutes.findIndex(r => r.id === data.id);
+  if (existing >= 0) state.savedRoutes[existing] = data;
+  else state.savedRoutes.unshift(data);
 }
 
 function openSendOnlyModal(dayKey) {
@@ -688,6 +739,184 @@ function toast(msg, type = 'info') {
   t.textContent = msg;
   $('#toast-container').appendChild(t);
   setTimeout(() => t.remove(), 4500);
+}
+
+// ==================== TABS + ROTAS SALVAS ====================
+function switchTab(name) {
+  state.activeTab = name;
+  $('#tab-planejar').classList.toggle('hidden', name !== 'planejar');
+  $('#tab-salvas').classList.toggle('hidden', name !== 'salvas');
+  const baseClass = 'px-6 py-3 flex items-center gap-2 font-headline text-sm';
+  const activeClass  = 'text-[#a63500] font-bold border-b-2 border-[#a63500]';
+  const inactiveClass = 'text-[#59413a] font-medium hover:text-[#191c1d]';
+  $('#tab-btn-planejar').className = baseClass + ' ' + (name === 'planejar' ? activeClass : inactiveClass);
+  $('#tab-btn-salvas').className   = baseClass + ' ' + (name === 'salvas'   ? activeClass : inactiveClass);
+  if (name === 'salvas') renderSavedRoutes();
+}
+
+function renderSavedRoutes() {
+  const list = $('#saved-routes-list');
+  const details = $('#saved-route-details');
+  $('#saved-count').textContent = `${state.savedRoutes.length} rota${state.savedRoutes.length === 1 ? '' : 's'}`;
+
+  if (state.savedRoutes.length === 0) {
+    list.innerHTML = '<div class="px-6 py-12 text-center text-[#59413a] text-sm">Nenhuma rota salva ainda. Confirme uma rota em "Planejar Semana" pra aparecer aqui.</div>';
+    details.innerHTML = '';
+    return;
+  }
+
+  // ─── Lista (tabela) ───
+  let listHTML = '<table class="w-full"><thead class="bg-[#f3f4f5]"><tr class="text-left text-[10px] font-black uppercase tracking-wider text-[#59413a]">'
+    + '<th class="py-3 px-6">Nome</th><th class="py-3 px-4">Data</th><th class="py-3 px-4">Paradas</th>'
+    + '<th class="py-3 px-4">Cidades</th><th class="py-3 px-4">Status</th><th class="py-3 px-6 text-right">Ações</th>'
+    + '</tr></thead><tbody class="divide-y divide-[#edeeef]/60">';
+
+  for (const r of state.savedRoutes) {
+    const isSelected = state.selectedSavedRoute === r.id;
+    const cidades = [...new Set(r.paradas.map(p => p.cidade))].slice(0,3).join(', ');
+    const statusClass =
+      r.status === 'concluida'  ? 'bg-green-100 text-green-700' :
+      r.status === 'cancelada'  ? 'bg-red-50 text-red-700' :
+      r.status === 'planejada'  ? 'bg-amber-100 text-amber-800' :
+      r.status === 'confirmada' ? 'bg-green-100 text-green-700' :
+                                  'bg-[#edeeef] text-[#59413a]';
+    listHTML += `
+      <tr class="${isSelected ? 'bg-[#a63500]/5' : 'hover:bg-[#f3f4f5]/50'} cursor-pointer transition" data-route-id="${r.id}">
+        <td class="py-4 px-6"><div class="flex items-center gap-2"><span class="material-symbols-outlined text-[#a63500] text-base">route</span><span class="font-bold font-headline text-sm">${r.label}</span></div></td>
+        <td class="py-4 px-4 text-sm">${r.date}</td>
+        <td class="py-4 px-4 text-sm font-semibold">${r.paradas.length}</td>
+        <td class="py-4 px-4 text-xs text-[#59413a]">${cidades}</td>
+        <td class="py-4 px-4"><span class="text-[10px] font-bold uppercase tracking-widest ${statusClass} px-2 py-0.5 rounded">${r.status}</span></td>
+        <td class="py-4 px-6 text-right whitespace-nowrap">
+          <button class="p-1.5 hover:bg-[#edeeef] rounded transition" title="Ver detalhes" data-act="select" data-route-id="${r.id}"><span class="material-symbols-outlined text-base text-[#59413a]">visibility</span></button>
+          <button class="p-1.5 hover:bg-[#edeeef] rounded transition" title="Editar" data-act="edit" data-route-id="${r.id}"><span class="material-symbols-outlined text-base text-[#59413a]">edit</span></button>
+          <button class="p-1.5 hover:bg-[#edeeef] rounded transition" title="Duplicar pra outra data" data-act="dup" data-route-id="${r.id}"><span class="material-symbols-outlined text-base text-[#59413a]">content_copy</span></button>
+        </td>
+      </tr>`;
+  }
+  listHTML += '</tbody></table>';
+  list.innerHTML = listHTML;
+
+  list.querySelectorAll('[data-route-id]').forEach(el => {
+    el.addEventListener('click', (e) => {
+      const act = e.target.closest('[data-act]')?.dataset.act;
+      const id = (e.target.closest('[data-route-id]')).dataset.routeId;
+      if (act === 'edit')  return editSavedRoute(id);
+      if (act === 'dup')   return duplicateSavedRoute(id);
+      // 'select' or row click
+      state.selectedSavedRoute = id;
+      renderSavedRoutes();
+    });
+  });
+
+  // ─── Detalhes ───
+  if (!state.selectedSavedRoute) {
+    details.innerHTML = '<div class="bg-white ambient-shadow rounded-xl p-12 text-center text-[#59413a]">Selecione uma rota acima pra ver os detalhes.</div>';
+    return;
+  }
+  const route = state.savedRoutes.find(r => r.id === state.selectedSavedRoute);
+  if (!route) { details.innerHTML = ''; return; }
+
+  let detailsHTML = `
+    <div class="bg-white ambient-shadow rounded-xl p-6">
+      <div class="flex items-start justify-between mb-6">
+        <div>
+          <h3 class="text-xl font-bold font-headline">Detalhes: ${route.label}</h3>
+          <p class="text-sm text-[#59413a] mt-1">Status: <span class="font-semibold capitalize">${route.status}</span> · Criado em ${route.createdAt} · Data execução ${route.date}</p>
+        </div>
+        <div class="flex gap-2">
+          <button data-act="edit" data-route-id="${route.id}" class="px-4 py-2 border-2 border-[#a63500]/30 text-[#a63500] font-bold rounded-lg hover:bg-[#a63500]/5 transition flex items-center gap-2 text-sm">
+            <span class="material-symbols-outlined text-base">edit</span>Editar Rota
+          </button>
+          <button data-act="dup" data-route-id="${route.id}" class="px-4 py-2 border-2 border-[#a63500]/30 text-[#a63500] font-bold rounded-lg hover:bg-[#a63500]/5 transition flex items-center gap-2 text-sm">
+            <span class="material-symbols-outlined text-base">content_copy</span>Duplicar pra outra data
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-3 gap-6">
+        <div class="col-span-2">
+          <h4 class="text-[10px] font-bold uppercase tracking-widest text-[#59413a] mb-3">Paradas (${route.paradas.length})</h4>
+          <div class="space-y-3">`;
+  route.paradas.forEach((p, i) => {
+    detailsHTML += `
+            <div class="flex items-start gap-3">
+              <div class="flex-shrink-0 w-8 h-8 bg-[#a63500] text-white rounded-full flex items-center justify-center font-bold text-sm font-headline">${i + 1}</div>
+              <div class="flex-1 min-w-0">
+                <div class="font-bold text-sm font-headline">${p.cnj.split('.')[0]} · ${p.empresa}</div>
+                <div class="text-xs text-[#59413a] flex items-center gap-1 mt-0.5">
+                  <span class="material-symbols-outlined text-[12px]">location_on</span>${p.endereco}
+                </div>
+              </div>
+              <div class="text-base font-bold font-headline text-[#a63500] whitespace-nowrap">${p.hora_inicio}</div>
+            </div>`;
+  });
+  detailsHTML += `
+          </div>
+        </div>
+        <div>
+          <h4 class="text-[10px] font-bold uppercase tracking-widest text-[#59413a] mb-3">Resumo</h4>
+          <div class="space-y-3 mb-4">
+            <div><div class="text-[10px] uppercase tracking-wider text-[#59413a]">Paradas</div><div class="text-2xl font-bold font-headline">${route.paradas.length}</div></div>
+            <div><div class="text-[10px] uppercase tracking-wider text-[#59413a]">Cidades</div><div class="text-2xl font-bold font-headline">${[...new Set(route.paradas.map(p => p.cidade))].length}</div></div>
+            <div><div class="text-[10px] uppercase tracking-wider text-[#59413a]">Saída</div><div class="text-lg font-bold font-headline">${route.paradas[0]?.hora_inicio || '—'}</div></div>
+            <div><div class="text-[10px] uppercase tracking-wider text-[#59413a]">Última</div><div class="text-lg font-bold font-headline">${route.paradas[route.paradas.length-1]?.hora_inicio || '—'}</div></div>
+          </div>
+          <button data-act="maps" data-route-id="${route.id}" class="w-full primary-gradient text-white py-3 rounded-xl font-bold flex items-center justify-center gap-2 ambient-shadow active:scale-[0.99] transition text-sm">
+            <span class="material-symbols-outlined text-base">map</span>Abrir no Google Maps
+          </button>
+        </div>
+      </div>
+    </div>`;
+  details.innerHTML = detailsHTML;
+
+  details.querySelectorAll('[data-act]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.routeId;
+      if (btn.dataset.act === 'edit')  editSavedRoute(id);
+      if (btn.dataset.act === 'dup')   duplicateSavedRoute(id);
+      if (btn.dataset.act === 'maps')  openMapsSaved(id);
+    });
+  });
+}
+
+function editSavedRoute(routeId) {
+  const r = state.savedRoutes.find(r => r.id === routeId);
+  if (r && r.dayKey) {
+    state.expandedDay = r.dayKey;
+    switchTab('planejar');
+    toast(`Editando ${r.label} em "Planejar Semana"`, 'info');
+  } else {
+    toast(`Rota histórica — em produção abriria pra clonar/editar (mock)`, 'info');
+  }
+}
+
+function duplicateSavedRoute(routeId) {
+  const date = prompt('Duplicar pra qual data? (DD/MM/AAAA)');
+  if (!date) return;
+  const original = state.savedRoutes.find(r => r.id === routeId);
+  if (!original) return;
+  const novo = {
+    id: 'sr_dup_' + Date.now(),
+    dayKey: null,
+    label: `${original.label} (cópia)`,
+    date,
+    status: 'draft',
+    createdAt: new Date().toLocaleDateString('pt-BR'),
+    paradas: original.paradas.map(p => ({...p})),
+  };
+  state.savedRoutes.unshift(novo);
+  state.selectedSavedRoute = novo.id;
+  toast(`Rota duplicada para ${date}`, 'success');
+  renderSavedRoutes();
+}
+
+function openMapsSaved(routeId) {
+  const r = state.savedRoutes.find(r => r.id === routeId);
+  if (!r) return;
+  const partida = encodeURIComponent('Condominio Golf Village, São Paulo');
+  const waypoints = r.paradas.map(p => encodeURIComponent(p.endereco)).join('|');
+  window.open(`https://www.google.com/maps/dir/?api=1&origin=${partida}&waypoints=${waypoints}`, '_blank');
 }
 
 // ==================== INIT ====================
