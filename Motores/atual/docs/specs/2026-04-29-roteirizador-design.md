@@ -9,9 +9,9 @@
 
 ## 1. Sumário
 
-O Roteirizador é a tela do ExpertFlow onde o perito **monta a rota de perícias de um dia**: seleciona N processos da fila de Agendamento, define data/ordem/horários, salva a rota (que insere registros em `pericias` e dispara a transição automática `agendamento → pericia`) e dispara os e-mails de notificação às partes — individualmente ou em massa.
+O Roteirizador é a tela do ExpertFlow onde o perito **planeja a semana de perícias de uma vez**: pool de processos elegíveis agrupado por cidade (esquerda) + 5 slots da semana Seg-Sex (direita), drag-drop processo → dia. Cada dia é uma rota independente que insere `pericias` ao confirmar, dispara a transição automática `agendamento → pericia`, e abre o fluxo de envio de e-mails às partes.
 
-Esta spec consolida decisões tomadas no brainstorm e propõe um upgrade incremental sobre o que já existe: mantém o **modo Painel** atual (lista plana com data/hora inline) como entry rápido e cria um **modo Rota** rico (drag, timeline, auto-empilhamento, envio em massa) + **Rotas Salvas** (histórico).
+O design reflete o modelo mental real do perito (**geography-first**: decide qual cidade visitar antes de qual dia) e descarta o wizard 3-tabs anterior em favor de uma tela única mais eficiente pra uso semanal recorrente. A versão híbrida atual do ExpertFlow (Painel + Rota) é substituída por essa tela única — Painel deixa de existir como modo separado.
 
 ## 2. Contexto
 
@@ -41,11 +41,14 @@ Esta spec consolida decisões tomadas no brainstorm e propõe um upgrade increme
 | 5 | Sem cálculo de km/custo automático no MVP. Substituir por contador honesto: "**N cidades · X paradas · término ~HH:MM**" |
 | 6 | Tipos de perícia suportados: **Insalubridade** e **Periculosidade** apenas |
 | 7 | `endereco_partida` migra de localStorage → coluna em `peritos` (cross-device) |
-| 8 | Botão **Salvar Rota** = confirmar (insere `pericias` rows, dispara fase=pericia, status='confirmada'). Botão paralelo **Salvar Rascunho** = persiste a rota com `status='draft'` sem inserir `pericias`. |
+| 8 | **Persistência otimista**: drop de processo no DaySlot cria rota auto com `status='draft'` (`criar_rota` + `adicionar_parada`). Não há botão "Salvar Rascunho" — toda rota nasce como draft. Botão **Confirmar Rota** dentro do `DayRotaCard` é o trigger explícito que insere `pericias` (via `confirmar_rota`), dispara fase=pericia, e seta `status='confirmada'`. |
 | 9 | Adicionar parada nova vai pro **fim** da lista (perito arrasta se quiser reordenar) |
 | 10 | E-mail mantém envio per-process (já funciona) **+** adiciona "Envio em Massa" dentro do Roteirizador |
 | 11 | Badge "Prazo: < 7 dias" usa **`processos.data_limite`** (campo explícito a ser adicionado) |
-| 12 | Estrutura: **híbrida** — Painel (mantém) + Rota (upgrade rico) + Rotas Salvas (nova) |
+| 12 | Estrutura: **Single-page geography-first** — tela "Planejar Semana" com City Pool (esquerda, accordion por cidade) + Week Slots Seg-Sex (direita, 5 dias). Drag-drop processo→dia. Tab "Rotas Salvas" paralela pra histórico. Sem wizard de 3 passos. |
+| 13 | Semana = **Seg-Sex (5 dias úteis)**. Navegação ← → entre semanas. Datas fora desse range (sábado, próximo mês) usam Rotas Salvas + criação avulsa por data. |
+| 14 | Drag-drop: arrasta `ProcessCard` da City Pool → `DaySlot` da semana. Auto: cria rota se DaySlot vazio (`criar_rota`) + adiciona parada (`adicionar_parada`) + auto-empilha horários. Reordenação interna via drag handle dentro de `ParadaList`. |
+| 15 | Modelo mental do perito é **geography-first**: ele pensa por cidade antes de pensar por dia. Por isso o pool é agrupado por cidade (não por urgência, não por prazo, não plano). |
 
 ## 4. Modelo de Dados
 
@@ -159,59 +162,79 @@ def enviar_em_lote(rota_id: str, parada_ids: list[str], destinatarios_por_parada
 
 ## 6. Frontend (Next.js — expertflow-tau)
 
-### 6.1 Tela "Painel" (manter atual com 2 ajustes)
+### 6.1 Tela "Planejar Semana" (principal)
 
-Mantém estrutura atual. Mudanças mínimas:
+Single-page com 2 painéis lado a lado + tab paralela "Rotas Salvas". Sem wizard de 3 passos. Modelo mental do perito é **geography-first**: ele decide qual cidade visitar antes de qual dia.
 
-- Coluna **Data limite** nova ao lado do prazo (lê `processos.data_limite`)
-- Botão `+ Rota` muda comportamento: ao clicar, **vai pro modo Rota** com aquele processo já adicionado (em vez de só marcar visualmente)
-
-### 6.2 Tela "Rota" (upgrade rico)
-
-Layout (referência: mockup Stitch — Step 2):
+**Layout:**
 
 ```
-┌──────────────────────────────────────────────────────────┐
-│ Roteirizador                       [Painel] [Rota] [Rotas Salvas]│
-├──────────────────────────────────────────────────────────┤
-│ [Endereço Partida] [Data] [Saída 09:00] [Duração 1h] [Buffer 30min]
-├──────────────────────────────────────────────────────────┤
-│ Início: <endereço partida> · 3 paradas · Término ~12:30  │
-│                                                            │
-│ [⋮] [09:30] ┌─ Proc 1 — Empresa A — São Paulo            │
-│             │  [Insalubridade] [URGENTE: 5 dias]          │
-│             │                                             │
-│ [⋮] [11:00] ┌─ Proc 2 — Empresa B — Barueri              │
-│             │  [Periculosidade] [Prazo: 12 dias]          │
-│             │                                             │
-│ [⋮] [12:30] ┌─ Proc 3 — Empresa C — Alphaville           │
-│             │  [Periculosidade] [Prazo: 20 dias]          │
-│                                                            │
-│ [Abrir no Google Maps]                                    │
-│                                                            │
-│ ─── Perícias Disponíveis (N) ───────────────────────────  │
-│ [filtro: cidade] [filtro: vara] [só urgentes]            │
-│ Proc X — Empresa Y — Lapa SP — [+ Adicionar à Rota]      │
-│ Proc Z — Empresa W — Osasco — [+ Adicionar à Rota]       │
-│                                                            │
-│         [Limpar Rota]  [Salvar Rascunho]  [Salvar Rota →] │
-└──────────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────────────┐
+│ Roteirizador          [Planejar Semana] [Rotas Salvas]               │
+├──────────────────────────────────────────────────────────────────────┤
+│  ← Semana 14/04 – 18/04/2026 →                  [Hoje] [+ Avulsa]    │
+├─────────────────────────────────┬────────────────────────────────────┤
+│ Pool por cidade                  │ Sua semana                          │
+│ [Tipo ▼] [Urgência ▼] [Vara ▼]   │                                    │
+│                                  │ ┌─ Segunda 14/04 ──────────────┐  │
+│ ▼ São Paulo (8)         [+ Rota] │ │ Saída 09:00 · Duração 1h     │  │
+│   ☐ 1001245-88 V.Leopoldina 🔴3d │ │ ┌──────────────────────────┐ │  │
+│   ☐ 1003421-11 Jaguaré      🔴5d │ │ │ ⋮ 09:00 Proc 1001245-88 │ │  │
+│   ☐ 0000456-45 Pinheiros    🟢19d│ │ │   Logística TG · V.Leop. │ │  │
+│   ...                            │ │ │   [Insalubridade] 🔴 3d  │ │  │
+│                                  │ │ └──────────────────────────┘ │  │
+│ ▶ Osasco (3)            [+ Rota] │ │ ┌──────────────────────────┐ │  │
+│ ▶ Itapevi (4)           [+ Rota] │ │ │ ⋮ 10:30 Proc 1003421-11 │ │  │
+│ ▶ Guarulhos (2)         [+ Rota] │ │ └──────────────────────────┘ │  │
+│ ▶ Embu das Artes (1)    [+ Rota] │ │                              │  │
+│                                  │ │ [Abrir no Google Maps]       │  │
+│                                  │ │ [Confirmar Rota →]           │  │
+│                                  │ └──────────────────────────────┘  │
+│                                  │                                    │
+│                                  │ ┌─ Terça 15/04 ────────────────┐  │
+│                                  │ │  (vazio — solte cidade aqui) │  │
+│                                  │ └──────────────────────────────┘  │
+│                                  │                                    │
+│                                  │ ┌─ Quarta 16/04 ───────────────┐  │
+│                                  │ │ ... (mesmo formato)          │  │
+│                                  │ └──────────────────────────────┘  │
+│                                  │                                    │
+│                                  │ Quinta + Sexta análogos            │
+└─────────────────────────────────┴────────────────────────────────────┘
 ```
 
-**Componentes:**
-- **Header bar**: 5 campos editáveis inline (Endereço Partida / Data / Saída / Duração / Buffer)
-- **Resumo**: "N cidades · M paradas · término ~HH:MM" (sem km, sem custo)
-- **Lista de paradas**: cards verticais com drag handle, chip de horário editável, badges de tipo/urgência. Reordenar recalcula horários (auto-empilhamento)
-- **Botão "Abrir no Google Maps"**: monta URL `https://www.google.com/maps/dir/?api=1&origin={partida}&waypoints={end1}|{end2}|...` com endereços brutos
-- **Seção "Perícias Disponíveis"** logo abaixo: pool filtrável; clique em `+ Adicionar à Rota` empurra pro fim da lista
-- **3 botões no rodapé**:
-  - **Limpar Rota** — remove todas as paradas (status volta a draft, paradas deletadas)
-  - **Salvar Rascunho** — persiste a rota atual com `status='draft'`, sem inserir `pericias`
-  - **Salvar Rota →** — confirma: insere `pericias`, fase auto-deriva, status='confirmada', avança pra tela de envio em massa
+**Componentes principais:**
 
-**Salvar Rota dispara modal** "Confirmar agendamento de N perícias?" com lista resumida e dois botões: "Voltar" / "Confirmar e ir para envio".
+| Componente | Responsabilidade |
+|---|---|
+| `WeekSelector` | Botões `←` / "Semana atual" / `→`. Botão "Hoje" volta pra semana corrente. Botão "+ Avulsa" abre modal pra criar rota numa data fora da semana visível. |
+| `CityPoolPanel` | Painel esquerda. Filtros no topo (Tipo / Urgência / Vara). Lista de cidades expansíveis. |
+| `PoolFilters` | 3 dropdowns (auto-aplica on change, sem botão). |
+| `CityAccordion` | Cabeçalho com nome da cidade + contagem total + botão `+ Rota` (cria rota no próximo dia disponível com TODOS os processos da cidade). Click no cabeçalho expande/colapsa. |
+| `ProcessCard` (na pool) | Número CNJ + empresa + bairro/endereço + badges (Tipo, Urgência). **Draggable**. |
+| `WeekSlotsPanel` | Painel direita. 5 cards verticais (Seg-Sex). |
+| `DaySlot` | Estado vazio = dropzone "Solte cidade aqui". Estado preenchido = `DayRotaCard`. |
+| `DayRotaCard` | Cabeçalho com data + RotaSettings (saída, duração, buffer) + lista de paradas + botões. |
+| `RotaSettings` | 3 campos inline editáveis. Default vem de `peritos.endereco_partida` + 09:00/60min/30min. |
+| `ParadaList` | Lista vertical de paradas com drag handle. Reordenar recalcula horários (auto-empilhamento). |
+| `AbrirMapsButton` | Full-width, gradient laranja. Monta URL `https://www.google.com/maps/dir/?api=1&origin={partida}&waypoints={end1}|{end2}|...`. |
+| `ConfirmarButton` | Dispara modal "Confirmar N perícias na Segunda 14/04?". Após OK chama `confirmar_rota`. |
 
-### 6.3 Tela "Envio em Massa" (acessada após Salvar Rota)
+**Drag-drop interactions:**
+
+| Drag de | Drop em | Resultado |
+|---|---|---|
+| `ProcessCard` na pool | `DaySlot` vazio | `criar_rota(perito_id, data)` → DaySlot vira DayRotaCard → `adicionar_parada(rota_id, processo_id)` → ProcessCard some da pool |
+| `ProcessCard` na pool | `DaySlot` com rota | `adicionar_parada(rota_id, processo_id)` apenas |
+| Drag handle de parada | Outro lugar dentro do mesmo `DayRotaCard` | `reordenar_paradas(rota_id, [parada_ids])` + recalcula horários (auto-empilhar) |
+| Botão `+ Rota` (cabeçalho cidade) | — | Cria rota no PRÓXIMO dia disponível da semana visível com TODOS os processos não-alocados daquela cidade |
+| Botão `+ Avulsa` | — | Abre modal: pick data (qualquer) → cria DayRotaCard isolado, fora dos 5 slots da semana |
+
+**Estado vazio:** "Nenhuma rota planejada ainda. Comece arrastando um processo da esquerda pra um dia, ou clique `+ Rota` no cabeçalho de uma cidade."
+
+**Conflitos visuais:** se uma parada tem horário sobreposto (manual edit), banner amarelo no card "⚠️ horário sobrepõe parada anterior". Não bloqueia.
+
+### 6.2 Tela "Envio em Massa" (após Confirmar uma rota)
 
 ```
 ┌──────────────────────────────────────────────────────────┐
@@ -237,9 +260,9 @@ Layout (referência: mockup Stitch — Step 2):
 - Botão "Enviar e-mails selecionados" dispara loop sequencial (mesmo backend do per-process)
 - Pula com sucesso parcial (relatório no fim: "3 enviados, 0 falharam, 1 pulado")
 
-### 6.4 Tela "Rotas Salvas" (nova)
+### 6.3 Tela "Rotas Salvas" (tab paralela)
 
-Listagem simples:
+Tab dentro do Roteirizador (não rota separada). Listagem simples:
 
 ```
 Rotas Salvas
@@ -268,43 +291,52 @@ Comportamento ao clicar:
 Perito acumula 5+ processos em fase 'agendamento'
          │
          ▼
-Abre Roteirizador → modo Painel (visão geral)
+Abre Roteirizador → tela "Planejar Semana"
          │
          ▼
-Clica + Rota num processo → vai pro modo Rota com ele já adicionado
+Vê pool agrupado por cidade (esquerda) e semana corrente vazia (direita)
          │
          ▼
-Define data/hora-início/duração/buffer no header
+Decide qual cidade visitar em qual dia (modelo mental geography-first)
          │
          ▼
-Adiciona mais processos via "Perícias Disponíveis"
+Arrasta ProcessCard da cidade pra um DaySlot
+   - Se DaySlot vazio: criar_rota(perito_id, data) + adicionar_parada
+   - Se já tem rota: só adicionar_parada
+   - Auto-empilha horários (start + N×(duracao+buffer))
          │
          ▼
-Sistema agrupa por cidade automaticamente + empilha horários
+Repete pra outros dias / outras cidades
          │
          ▼
-Perito arrasta paradas / edita slots individuais se quiser
+[Opcional] Edita saída/duração/buffer de algum DayRotaCard
+[Opcional] Reordena paradas dentro do dia (drag handle)
+[Opcional] Abre Google Maps pra conferir trajeto externo
          │
          ▼
-[Opcional] Abre no Google Maps pra conferir trajeto externo
+Clica "Confirmar Rota" no DayRotaCard → modal "Confirmar N perícias?"
          │
          ▼
-Clica "Salvar Rota" → modal de confirmação
+Backend: confirmar_rota(rota_id)
+   - UPSERT pericias(processo_id, data_pericia, hora_pericia)
+   - status_parada='confirmada'
+   - status (rota)='confirmada'
+   - update_fase_for_numero → fase de cada processo deriva pra 'pericia'
          │
          ▼
-Backend: INSERT em pericias por parada + update status rota='confirmada'
-         │  (fase de cada processo deriva automaticamente para 'pericia')
-         ▼
-Tela Envio em Massa abre
+Tela Envio em Massa abre (modal)
          │
          ▼
-Perito revisa destinatários, marca o que quer enviar, clica "Enviar"
+Perito revisa destinatários, marca, clica "Enviar"
          │
          ▼
 Backend dispara N e-mails sequencialmente (reusa fluxo per-process)
          │
          ▼
-Relatório: "X enviados, Y falharam, Z pulados"
+Volta pra tela "Planejar Semana" com aquele dia marcado como confirmado
+         │
+         ▼
+Repete confirmação pros outros dias da semana conforme planejar
 ```
 
 ## 8. Out of scope (MVP)
