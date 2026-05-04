@@ -265,236 +265,281 @@
       </div>
     </section>
 
-    <!-- RIGHT PANEL: Week Slots 60% (7 cols) -->
+    <!-- RIGHT PANEL: Week Slots 60% (7 cols) — Accordion (1 expanded at a time) -->
     <section class="col-span-7">
       <div class="flex items-baseline justify-between mb-4">
         <h2 class="text-lg font-bold font-headline">Sua semana</h2>
         <span class="text-xs uppercase tracking-widest text-[#59413a]">5 paradas em 2 dias</span>
       </div>
 
-      <div class="space-y-4">
+      <div class="bg-white ambient-shadow rounded-xl divide-y divide-[#edeeef]/80 overflow-hidden">
 
-        <!-- SEGUNDA - PREENCHIDA -->
-        <div class="bg-white ambient-shadow rounded-xl p-5">
-          <div class="flex items-center justify-between mb-3">
-            <div class="flex items-baseline gap-3">
-              <span class="text-lg font-bold font-headline">Segunda · 14/04/2026</span>
+        <!-- SEGUNDA - EXPANDIDA -->
+        <details open class="group">
+          <summary class="flex items-center justify-between px-5 py-4 cursor-pointer hover:bg-[#f3f4f5]/50 list-none transition">
+            <div class="flex items-center gap-3">
+              <span class="material-symbols-outlined text-[#a63500] group-open:rotate-90 transition-transform">chevron_right</span>
+              <div>
+                <div class="font-bold font-headline text-base">Segunda · 14/04/2026</div>
+                <div class="text-[11px] text-[#59413a]">Saída 09:00 · Término ~12:00</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-3">
+              <span class="text-xs font-semibold text-[#191c1d]">2 paradas</span>
               <span class="text-[9px] font-bold uppercase tracking-widest bg-[#edeeef] text-[#59413a] px-2 py-0.5 rounded">draft</span>
             </div>
-            <button class="text-xs font-semibold text-[#59413a] hover:text-[#a63500] flex items-center gap-1">
-              <span class="material-symbols-outlined text-[14px]">tune</span>Editar settings
+          </summary>
+
+          <div class="px-5 pb-5 pt-1 bg-[#f8f9fa]/40">
+            <!-- Settings row -->
+            <div class="flex gap-6 mb-4 pb-3 border-b border-[#edeeef]/80">
+              <div class="flex items-center gap-1.5 text-xs">
+                <span class="material-symbols-outlined text-[#59413a] text-base">home</span>
+                <span class="text-[10px] uppercase tracking-wider text-[#59413a] font-semibold">Saída</span>
+                <span class="font-bold font-headline">09:00</span>
+              </div>
+              <div class="flex items-center gap-1.5 text-xs">
+                <span class="material-symbols-outlined text-[#59413a] text-base">timer</span>
+                <span class="text-[10px] uppercase tracking-wider text-[#59413a] font-semibold">Duração</span>
+                <span class="font-bold font-headline">1h</span>
+              </div>
+              <div class="flex items-center gap-1.5 text-xs">
+                <span class="material-symbols-outlined text-[#59413a] text-base">swap_horiz</span>
+                <span class="text-[10px] uppercase tracking-wider text-[#59413a] font-semibold">Buffer</span>
+                <span class="font-bold font-headline">30min</span>
+              </div>
+            </div>
+
+            <!-- Paradas -->
+            <div class="space-y-3 mb-4">
+              <div class="flex items-start gap-3">
+                <span class="material-symbols-outlined text-[#e0bfb5] text-base mt-2">drag_indicator</span>
+                <div class="flex items-center gap-2 px-3 py-1.5 bg-white border-2 border-[#a63500]/50 rounded-lg shadow-sm">
+                  <span class="material-symbols-outlined text-[#a63500] text-base">schedule</span>
+                  <span class="text-[#a63500] font-bold text-lg font-headline">09:00</span>
+                </div>
+                <div class="flex-1">
+                  <div class="font-bold text-sm font-headline">1001245-88 · Logística TransGlobal</div>
+                  <div class="flex items-center gap-1 text-xs text-[#59413a] mt-0.5">
+                    <span class="material-symbols-outlined text-[12px]">location_on</span>Av. Queiroz Filho, 1700 · Vila Leopoldina
+                  </div>
+                  <div class="flex items-center gap-2 mt-2">
+                    <span class="text-[9px] font-bold uppercase bg-orange-50 text-orange-600 px-2 py-0.5 rounded">Insalubridade</span>
+                    <span class="text-[10px] font-bold flex items-center gap-1 text-[#ba1a1a]">
+                      <span class="material-symbols-outlined text-[12px]">priority_high</span>Prazo: 3 dias
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <div class="flex items-start gap-3">
+                <span class="material-symbols-outlined text-[#e0bfb5] text-base mt-2">drag_indicator</span>
+                <div class="flex items-center gap-2 px-3 py-1.5 bg-white border border-[#e0bfb5]/40 rounded-lg shadow-sm">
+                  <span class="material-symbols-outlined text-[#59413a] text-base">schedule</span>
+                  <span class="font-bold text-lg font-headline">10:30</span>
+                </div>
+                <div class="flex-1">
+                  <div class="font-bold text-sm font-headline">1003421-11 · TechSolutions</div>
+                  <div class="flex items-center gap-1 text-xs text-[#59413a] mt-0.5">
+                    <span class="material-symbols-outlined text-[12px]">location_on</span>Av. Pres. Altino, 2200 · Jaguaré
+                  </div>
+                  <div class="flex items-center gap-2 mt-2">
+                    <span class="text-[9px] font-bold uppercase bg-[#a63500]/10 text-[#a63500] px-2 py-0.5 rounded">Periculosidade</span>
+                    <span class="text-[10px] font-bold flex items-center gap-1 text-[#ba1a1a]">
+                      <span class="material-symbols-outlined text-[12px]">priority_high</span>Prazo: 5 dias
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="space-y-2">
+              <button class="w-full primary-gradient text-white py-3 rounded-xl font-bold flex items-center justify-center gap-3 ambient-shadow active:scale-[0.99] transition">
+                <span class="material-symbols-outlined">map</span>Abrir no Google Maps
+              </button>
+              <button class="w-full bg-[#a63500] text-white py-3 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-[#822800] active:scale-[0.99] transition">
+                Confirmar Rota <span class="material-symbols-outlined">arrow_forward</span>
+              </button>
+            </div>
+          </div>
+        </details>
+
+        <!-- TERÇA - VAZIA, COLAPSADA -->
+        <details class="group">
+          <summary class="flex items-center justify-between px-5 py-4 cursor-pointer hover:bg-[#f3f4f5]/50 list-none transition">
+            <div class="flex items-center gap-3">
+              <span class="material-symbols-outlined text-[#59413a] group-open:rotate-90 transition-transform">chevron_right</span>
+              <div>
+                <div class="font-bold font-headline text-base text-[#59413a]">Terça · 15/04/2026</div>
+                <div class="text-[11px] text-[#59413a]/70">livre</div>
+              </div>
+            </div>
+            <button class="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider bg-[#a63500]/10 text-[#a63500] hover:bg-[#a63500]/15 rounded-md transition flex items-center gap-1">
+              <span class="material-symbols-outlined text-[14px]">add</span>Adicionar
             </button>
-          </div>
-          <!-- Settings row -->
-          <div class="flex gap-6 mb-4 pb-3 border-b border-[#edeeef]/80">
-            <div class="flex items-center gap-1.5 text-xs">
-              <span class="material-symbols-outlined text-[#59413a] text-base">home</span>
-              <span class="text-[10px] uppercase tracking-wider text-[#59413a] font-semibold">Saída</span>
-              <span class="font-bold font-headline">09:00</span>
-            </div>
-            <div class="flex items-center gap-1.5 text-xs">
-              <span class="material-symbols-outlined text-[#59413a] text-base">timer</span>
-              <span class="text-[10px] uppercase tracking-wider text-[#59413a] font-semibold">Duração</span>
-              <span class="font-bold font-headline">1h</span>
-            </div>
-            <div class="flex items-center gap-1.5 text-xs">
-              <span class="material-symbols-outlined text-[#59413a] text-base">swap_horiz</span>
-              <span class="text-[10px] uppercase tracking-wider text-[#59413a] font-semibold">Buffer</span>
-              <span class="font-bold font-headline">30min</span>
+          </summary>
+          <div class="px-5 pb-5 pt-1 dropzone-dashed mx-2 mb-2 rounded-lg">
+            <div class="text-center py-8 text-[#59413a]/70">
+              <span class="material-symbols-outlined text-4xl mb-2 opacity-50">add_location_alt</span>
+              <div class="text-sm font-semibold">Solte uma cidade aqui</div>
+              <div class="text-xs mt-1">ou arraste processos da esquerda</div>
             </div>
           </div>
+        </details>
 
-          <!-- Paradas -->
-          <div class="space-y-3 mb-4">
-
-            <div class="flex items-start gap-3">
-              <span class="material-symbols-outlined text-[#e0bfb5] text-base mt-2">drag_indicator</span>
-              <div class="flex items-center gap-2 px-3 py-1.5 bg-white border-2 border-[#a63500]/50 rounded-lg shadow-sm">
-                <span class="material-symbols-outlined text-[#a63500] text-base">schedule</span>
-                <span class="text-[#a63500] font-bold text-lg font-headline">09:00</span>
-              </div>
-              <div class="flex-1">
-                <div class="font-bold text-sm font-headline">1001245-88 · Logística TransGlobal</div>
-                <div class="flex items-center gap-1 text-xs text-[#59413a] mt-0.5">
-                  <span class="material-symbols-outlined text-[12px]">location_on</span>
-                  Av. Queiroz Filho, 1700 · Vila Leopoldina
-                </div>
-                <div class="flex items-center gap-2 mt-2">
-                  <span class="text-[9px] font-bold uppercase bg-orange-50 text-orange-600 px-2 py-0.5 rounded">Insalubridade</span>
-                  <span class="text-[10px] font-bold flex items-center gap-1 text-[#ba1a1a]">
-                    <span class="material-symbols-outlined text-[12px]">priority_high</span>Prazo: 3 dias
-                  </span>
-                </div>
+        <!-- QUARTA - PREENCHIDA, COLAPSADA -->
+        <details class="group">
+          <summary class="flex items-center justify-between px-5 py-4 cursor-pointer hover:bg-[#f3f4f5]/50 list-none transition">
+            <div class="flex items-center gap-3">
+              <span class="material-symbols-outlined text-[#59413a] group-open:rotate-90 transition-transform">chevron_right</span>
+              <div>
+                <div class="font-bold font-headline text-base">Quarta · 16/04/2026</div>
+                <div class="text-[11px] text-[#59413a]">Saída 09:00 · Término ~13:00 · Osasco</div>
               </div>
             </div>
-
-            <div class="flex items-start gap-3">
-              <span class="material-symbols-outlined text-[#e0bfb5] text-base mt-2">drag_indicator</span>
-              <div class="flex items-center gap-2 px-3 py-1.5 bg-white border border-[#e0bfb5]/40 rounded-lg shadow-sm">
-                <span class="material-symbols-outlined text-[#59413a] text-base">schedule</span>
-                <span class="font-bold text-lg font-headline">10:30</span>
-              </div>
-              <div class="flex-1">
-                <div class="font-bold text-sm font-headline">1003421-11 · TechSolutions</div>
-                <div class="flex items-center gap-1 text-xs text-[#59413a] mt-0.5">
-                  <span class="material-symbols-outlined text-[12px]">location_on</span>
-                  Av. Pres. Altino, 2200 · Jaguaré
-                </div>
-                <div class="flex items-center gap-2 mt-2">
-                  <span class="text-[9px] font-bold uppercase bg-[#a63500]/10 text-[#a63500] px-2 py-0.5 rounded">Periculosidade</span>
-                  <span class="text-[10px] font-bold flex items-center gap-1 text-[#ba1a1a]">
-                    <span class="material-symbols-outlined text-[12px]">priority_high</span>Prazo: 5 dias
-                  </span>
-                </div>
-              </div>
-            </div>
-
-          </div>
-
-          <!-- Action buttons -->
-          <div class="space-y-2">
-            <button class="w-full primary-gradient text-white py-3 rounded-xl font-bold flex items-center justify-center gap-3 ambient-shadow active:scale-[0.99] transition">
-              <span class="material-symbols-outlined">map</span>Abrir no Google Maps
-            </button>
-            <button class="w-full bg-[#a63500] text-white py-3 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-[#822800] active:scale-[0.99] transition">
-              Confirmar Rota <span class="material-symbols-outlined">arrow_forward</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- TERÇA - VAZIA -->
-        <div class="rounded-xl p-5 day-empty dropzone-dashed transition">
-          <div class="flex items-baseline gap-3 mb-3">
-            <span class="text-base font-bold font-headline text-[#59413a]">Terça · 15/04/2026</span>
-            <span class="text-[10px] uppercase tracking-widest text-[#59413a]/60">livre</span>
-          </div>
-          <div class="text-center py-8 text-[#59413a]/70">
-            <span class="material-symbols-outlined text-4xl mb-2 opacity-50">add_location_alt</span>
-            <div class="text-sm font-semibold">Solte uma cidade aqui</div>
-            <div class="text-xs mt-1">ou arraste processos da esquerda</div>
-          </div>
-        </div>
-
-        <!-- QUARTA - PREENCHIDA -->
-        <div class="bg-white ambient-shadow rounded-xl p-5">
-          <div class="flex items-center justify-between mb-3">
-            <div class="flex items-baseline gap-3">
-              <span class="text-lg font-bold font-headline">Quarta · 16/04/2026</span>
+            <div class="flex items-center gap-3">
+              <span class="text-xs font-semibold text-[#191c1d]">3 paradas</span>
               <span class="text-[9px] font-bold uppercase tracking-widest bg-[#edeeef] text-[#59413a] px-2 py-0.5 rounded">draft</span>
             </div>
-            <button class="text-xs font-semibold text-[#59413a] hover:text-[#a63500] flex items-center gap-1">
-              <span class="material-symbols-outlined text-[14px]">tune</span>Editar settings
+          </summary>
+          <div class="px-5 pb-5 pt-1 bg-[#f8f9fa]/40">
+            <div class="flex gap-6 mb-4 pb-3 border-b border-[#edeeef]/80">
+              <div class="flex items-center gap-1.5 text-xs">
+                <span class="material-symbols-outlined text-[#59413a] text-base">home</span>
+                <span class="text-[10px] uppercase tracking-wider text-[#59413a] font-semibold">Saída</span>
+                <span class="font-bold font-headline">09:00</span>
+              </div>
+              <div class="flex items-center gap-1.5 text-xs">
+                <span class="material-symbols-outlined text-[#59413a] text-base">timer</span>
+                <span class="text-[10px] uppercase tracking-wider text-[#59413a] font-semibold">Duração</span>
+                <span class="font-bold font-headline">1h</span>
+              </div>
+              <div class="flex items-center gap-1.5 text-xs">
+                <span class="material-symbols-outlined text-[#59413a] text-base">swap_horiz</span>
+                <span class="text-[10px] uppercase tracking-wider text-[#59413a] font-semibold">Buffer</span>
+                <span class="font-bold font-headline">30min</span>
+              </div>
+            </div>
+            <div class="space-y-3 mb-4">
+              <div class="flex items-start gap-3">
+                <span class="material-symbols-outlined text-[#e0bfb5] text-base mt-2">drag_indicator</span>
+                <div class="flex items-center gap-2 px-3 py-1.5 bg-white border-2 border-[#a63500]/50 rounded-lg shadow-sm">
+                  <span class="material-symbols-outlined text-[#a63500] text-base">schedule</span>
+                  <span class="text-[#a63500] font-bold text-lg font-headline">09:00</span>
+                </div>
+                <div class="flex-1">
+                  <div class="font-bold text-sm font-headline">1001832-20 · Vendemmia Comercio</div>
+                  <div class="flex items-center gap-1 text-xs text-[#59413a] mt-0.5">
+                    <span class="material-symbols-outlined text-[12px]">location_on</span>Avenida Portugal, 325 · Itaqui · Osasco
+                  </div>
+                  <div class="flex items-center gap-2 mt-2">
+                    <span class="text-[9px] font-bold uppercase bg-[#a63500]/10 text-[#a63500] px-2 py-0.5 rounded">Periculosidade</span>
+                  </div>
+                </div>
+              </div>
+              <div class="flex items-start gap-3">
+                <span class="material-symbols-outlined text-[#e0bfb5] text-base mt-2">drag_indicator</span>
+                <div class="flex items-center gap-2 px-3 py-1.5 bg-white border border-[#e0bfb5]/40 rounded-lg shadow-sm">
+                  <span class="material-symbols-outlined text-[#59413a] text-base">schedule</span>
+                  <span class="font-bold text-lg font-headline">10:30</span>
+                </div>
+                <div class="flex-1">
+                  <div class="font-bold text-sm font-headline">1001455-88 · Indústrias Metalúrgicas</div>
+                  <div class="flex items-center gap-1 text-xs text-[#59413a] mt-0.5">
+                    <span class="material-symbols-outlined text-[12px]">location_on</span>Centro · Osasco
+                  </div>
+                  <div class="flex items-center gap-2 mt-2">
+                    <span class="text-[9px] font-bold uppercase bg-[#a63500]/10 text-[#a63500] px-2 py-0.5 rounded">Periculosidade</span>
+                  </div>
+                </div>
+              </div>
+              <div class="flex items-start gap-3">
+                <span class="material-symbols-outlined text-[#e0bfb5] text-base mt-2">drag_indicator</span>
+                <div class="flex items-center gap-2 px-3 py-1.5 bg-white border border-[#e0bfb5]/40 rounded-lg shadow-sm">
+                  <span class="material-symbols-outlined text-[#59413a] text-base">schedule</span>
+                  <span class="font-bold text-lg font-headline">12:00</span>
+                </div>
+                <div class="flex-1">
+                  <div class="font-bold text-sm font-headline">1002766-31 · Logística Osasco LTDA</div>
+                  <div class="flex items-center gap-1 text-xs text-[#59413a] mt-0.5">
+                    <span class="material-symbols-outlined text-[12px]">location_on</span>Vila Yara · Osasco
+                  </div>
+                  <div class="flex items-center gap-2 mt-2">
+                    <span class="text-[9px] font-bold uppercase bg-orange-50 text-orange-600 px-2 py-0.5 rounded">Insalubridade</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="space-y-2">
+              <button class="w-full primary-gradient text-white py-3 rounded-xl font-bold flex items-center justify-center gap-3 ambient-shadow active:scale-[0.99] transition">
+                <span class="material-symbols-outlined">map</span>Abrir no Google Maps
+              </button>
+              <button class="w-full bg-[#a63500] text-white py-3 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-[#822800] active:scale-[0.99] transition">
+                Confirmar Rota <span class="material-symbols-outlined">arrow_forward</span>
+              </button>
+            </div>
+          </div>
+        </details>
+
+        <!-- QUINTA - VAZIA, COLAPSADA -->
+        <details class="group">
+          <summary class="flex items-center justify-between px-5 py-4 cursor-pointer hover:bg-[#f3f4f5]/50 list-none transition">
+            <div class="flex items-center gap-3">
+              <span class="material-symbols-outlined text-[#59413a] group-open:rotate-90 transition-transform">chevron_right</span>
+              <div>
+                <div class="font-bold font-headline text-base text-[#59413a]">Quinta · 17/04/2026</div>
+                <div class="text-[11px] text-[#59413a]/70">livre</div>
+              </div>
+            </div>
+            <button class="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider bg-[#a63500]/10 text-[#a63500] hover:bg-[#a63500]/15 rounded-md transition flex items-center gap-1">
+              <span class="material-symbols-outlined text-[14px]">add</span>Adicionar
             </button>
-          </div>
-          <div class="flex gap-6 mb-4 pb-3 border-b border-[#edeeef]/80">
-            <div class="flex items-center gap-1.5 text-xs">
-              <span class="material-symbols-outlined text-[#59413a] text-base">home</span>
-              <span class="text-[10px] uppercase tracking-wider text-[#59413a] font-semibold">Saída</span>
-              <span class="font-bold font-headline">09:00</span>
-            </div>
-            <div class="flex items-center gap-1.5 text-xs">
-              <span class="material-symbols-outlined text-[#59413a] text-base">timer</span>
-              <span class="text-[10px] uppercase tracking-wider text-[#59413a] font-semibold">Duração</span>
-              <span class="font-bold font-headline">1h</span>
-            </div>
-            <div class="flex items-center gap-1.5 text-xs">
-              <span class="material-symbols-outlined text-[#59413a] text-base">swap_horiz</span>
-              <span class="text-[10px] uppercase tracking-wider text-[#59413a] font-semibold">Buffer</span>
-              <span class="font-bold font-headline">30min</span>
+          </summary>
+          <div class="px-5 pb-5 pt-1 dropzone-dashed mx-2 mb-2 rounded-lg">
+            <div class="text-center py-8 text-[#59413a]/70">
+              <span class="material-symbols-outlined text-4xl mb-2 opacity-50">add_location_alt</span>
+              <div class="text-sm font-semibold">Solte uma cidade aqui</div>
+              <div class="text-xs mt-1">ou arraste processos da esquerda</div>
             </div>
           </div>
+        </details>
 
-          <div class="space-y-3 mb-4">
-            <div class="flex items-start gap-3">
-              <span class="material-symbols-outlined text-[#e0bfb5] text-base mt-2">drag_indicator</span>
-              <div class="flex items-center gap-2 px-3 py-1.5 bg-white border-2 border-[#a63500]/50 rounded-lg shadow-sm">
-                <span class="material-symbols-outlined text-[#a63500] text-base">schedule</span>
-                <span class="text-[#a63500] font-bold text-lg font-headline">09:00</span>
-              </div>
-              <div class="flex-1">
-                <div class="font-bold text-sm font-headline">1001832-20 · Vendemmia Comercio</div>
-                <div class="flex items-center gap-1 text-xs text-[#59413a] mt-0.5">
-                  <span class="material-symbols-outlined text-[12px]">location_on</span>
-                  Avenida Portugal, 325 · Itaqui · Osasco
-                </div>
-                <div class="flex items-center gap-2 mt-2">
-                  <span class="text-[9px] font-bold uppercase bg-[#a63500]/10 text-[#a63500] px-2 py-0.5 rounded">Periculosidade</span>
-                </div>
+        <!-- SEXTA - VAZIA, COLAPSADA -->
+        <details class="group">
+          <summary class="flex items-center justify-between px-5 py-4 cursor-pointer hover:bg-[#f3f4f5]/50 list-none transition">
+            <div class="flex items-center gap-3">
+              <span class="material-symbols-outlined text-[#59413a] group-open:rotate-90 transition-transform">chevron_right</span>
+              <div>
+                <div class="font-bold font-headline text-base text-[#59413a]">Sexta · 18/04/2026</div>
+                <div class="text-[11px] text-[#59413a]/70">livre</div>
               </div>
             </div>
-            <div class="flex items-start gap-3">
-              <span class="material-symbols-outlined text-[#e0bfb5] text-base mt-2">drag_indicator</span>
-              <div class="flex items-center gap-2 px-3 py-1.5 bg-white border border-[#e0bfb5]/40 rounded-lg shadow-sm">
-                <span class="material-symbols-outlined text-[#59413a] text-base">schedule</span>
-                <span class="font-bold text-lg font-headline">10:30</span>
-              </div>
-              <div class="flex-1">
-                <div class="font-bold text-sm font-headline">1001455-88 · Indústrias Metalúrgicas</div>
-                <div class="flex items-center gap-1 text-xs text-[#59413a] mt-0.5">
-                  <span class="material-symbols-outlined text-[12px]">location_on</span>
-                  Centro · Osasco
-                </div>
-                <div class="flex items-center gap-2 mt-2">
-                  <span class="text-[9px] font-bold uppercase bg-[#a63500]/10 text-[#a63500] px-2 py-0.5 rounded">Periculosidade</span>
-                </div>
-              </div>
-            </div>
-            <div class="flex items-start gap-3">
-              <span class="material-symbols-outlined text-[#e0bfb5] text-base mt-2">drag_indicator</span>
-              <div class="flex items-center gap-2 px-3 py-1.5 bg-white border border-[#e0bfb5]/40 rounded-lg shadow-sm">
-                <span class="material-symbols-outlined text-[#59413a] text-base">schedule</span>
-                <span class="font-bold text-lg font-headline">12:00</span>
-              </div>
-              <div class="flex-1">
-                <div class="font-bold text-sm font-headline">1002766-31 · Logística Osasco LTDA</div>
-                <div class="flex items-center gap-1 text-xs text-[#59413a] mt-0.5">
-                  <span class="material-symbols-outlined text-[12px]">location_on</span>
-                  Vila Yara · Osasco
-                </div>
-                <div class="flex items-center gap-2 mt-2">
-                  <span class="text-[9px] font-bold uppercase bg-orange-50 text-orange-600 px-2 py-0.5 rounded">Insalubridade</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="space-y-2">
-            <button class="w-full primary-gradient text-white py-3 rounded-xl font-bold flex items-center justify-center gap-3 ambient-shadow active:scale-[0.99] transition">
-              <span class="material-symbols-outlined">map</span>Abrir no Google Maps
+            <button class="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider bg-[#a63500]/10 text-[#a63500] hover:bg-[#a63500]/15 rounded-md transition flex items-center gap-1">
+              <span class="material-symbols-outlined text-[14px]">add</span>Adicionar
             </button>
-            <button class="w-full bg-[#a63500] text-white py-3 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-[#822800] active:scale-[0.99] transition">
-              Confirmar Rota <span class="material-symbols-outlined">arrow_forward</span>
-            </button>
+          </summary>
+          <div class="px-5 pb-5 pt-1 dropzone-dashed mx-2 mb-2 rounded-lg">
+            <div class="text-center py-8 text-[#59413a]/70">
+              <span class="material-symbols-outlined text-4xl mb-2 opacity-50">add_location_alt</span>
+              <div class="text-sm font-semibold">Solte uma cidade aqui</div>
+              <div class="text-xs mt-1">ou arraste processos da esquerda</div>
+            </div>
           </div>
-        </div>
-
-        <!-- QUINTA - VAZIA -->
-        <div class="rounded-xl p-5 day-empty dropzone-dashed transition">
-          <div class="flex items-baseline gap-3 mb-3">
-            <span class="text-base font-bold font-headline text-[#59413a]">Quinta · 17/04/2026</span>
-            <span class="text-[10px] uppercase tracking-widest text-[#59413a]/60">livre</span>
-          </div>
-          <div class="text-center py-8 text-[#59413a]/70">
-            <span class="material-symbols-outlined text-4xl mb-2 opacity-50">add_location_alt</span>
-            <div class="text-sm font-semibold">Solte uma cidade aqui</div>
-            <div class="text-xs mt-1">ou arraste processos da esquerda</div>
-          </div>
-        </div>
-
-        <!-- SEXTA - VAZIA -->
-        <div class="rounded-xl p-5 day-empty dropzone-dashed transition">
-          <div class="flex items-baseline gap-3 mb-3">
-            <span class="text-base font-bold font-headline text-[#59413a]">Sexta · 18/04/2026</span>
-            <span class="text-[10px] uppercase tracking-widest text-[#59413a]/60">livre</span>
-          </div>
-          <div class="text-center py-8 text-[#59413a]/70">
-            <span class="material-symbols-outlined text-4xl mb-2 opacity-50">add_location_alt</span>
-            <div class="text-sm font-semibold">Solte uma cidade aqui</div>
-            <div class="text-xs mt-1">ou arraste processos da esquerda</div>
-          </div>
-        </div>
+        </details>
 
       </div>
+
+      <!-- helper script: collapse others when one opens -->
+      <script>
+        document.querySelectorAll('details').forEach(d => {
+          d.addEventListener('toggle', e => {
+            if (d.open) {
+              document.querySelectorAll('details').forEach(other => {
+                if (other !== d) other.removeAttribute('open');
+              });
+            }
+          });
+        });
+      </script>
     </section>
 
   </div>
