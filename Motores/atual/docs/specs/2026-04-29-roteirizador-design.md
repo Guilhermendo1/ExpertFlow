@@ -49,6 +49,10 @@ O design reflete o modelo mental real do perito (**geography-first**: decide qua
 | 13 | Semana = **Seg-Sex (5 dias úteis)**. Navegação ← → entre semanas. Datas fora desse range (sábado, próximo mês) usam Rotas Salvas + criação avulsa por data. |
 | 14 | Drag-drop: arrasta `ProcessCard` da City Pool → `DaySlot` da semana. Auto: cria rota se DaySlot vazio (`criar_rota`) + adiciona parada (`adicionar_parada`) + auto-empilha horários. Reordenação interna via drag handle dentro de `ParadaList`. |
 | 15 | Modelo mental do perito é **geography-first**: ele pensa por cidade antes de pensar por dia. Por isso o pool é agrupado por cidade (não por urgência, não por prazo, não plano). |
+| 16 | **Week Panel é accordion** (1 dia expandido por vez). 5 dias colapsados mostram 1 linha cada (dia + count + status badge + sub-info "Saída · Término · Cidades"). Click expande aquele dia, auto-fecha os outros. Reduz poluição visual quando vários dias têm rota. |
+| 17 | Modal "Envio em Massa" tem **2 ações** após confirmação: **Enviar agora** (envia + status='confirmada' + emails_pending=0) ou **Enviar depois** (status='confirmada' + emails_pending=N). Em ambos casos, `pericias` é UPSERT e fase deriva pra `pericia` na hora — só o envio de e-mail que pode ser adiado. |
+| 18 | Dia com `status='confirmada'` mas `emails_pending > 0` mostra selo amarelo "Rota confirmada · X e-mails pendentes" + botão **"Enviar agora"** que reabre o modal só pra envio (sem opção de "Enviar depois"). |
+| 19 | Mockup interativo de referência: [`Motores/atual/docs/mockups/2026-04-29-planejar-semana.html`](../mockups/2026-04-29-planejar-semana.html) — abrir no browser pra ver drag-drop, accordion, modal e tab Rotas Salvas funcionando. |
 
 ## 4. Modelo de Dados
 
